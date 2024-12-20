@@ -1,4 +1,4 @@
-# name: /home/peli/gpgpu-sim/.conda
+name: lt-prof
 channels:
   - nvidia/label/cuda-11.8.0
   - conda-forge
@@ -123,14 +123,12 @@ dependencies:
       - contourpy==1.3.1
       - cubinlinker-cu11==0.3.0.post2
       - cuda-python==11.8.5.post1
-      - cudf-cu11==24.10.1
       - cupy-cuda11x==13.3.0
       - cycler==0.12.1
       - fastrlock==0.8.2
       - fonttools==4.55.0
       - fsspec==2024.10.0
       - kiwisolver==1.4.7
-      - libcudf-cu11==24.10.1
       - llvmlite==0.43.0
       - markdown-it-py==3.0.0
       - matplotlib==3.9.2
@@ -145,7 +143,6 @@ dependencies:
       - ptxcompiler-cu11==0.8.1.post2
       - pyarrow==17.0.0
       - pygments==2.18.0
-      - pylibcudf-cu11==24.10.1
       - pyparsing==3.2.0
       - python-dateutil==2.9.0.post0
       - pytz==2024.2
@@ -154,5 +151,6 @@ dependencies:
       - seaborn==0.13.2
       - six==1.16.0
       - tzdata==2024.2
+      - nvidia-cudnn-cu11
 # variables:
 #   LD_LIBRARY_PATH: /home/peli/gpgpu-sim/.conda/lib:/home/peli/gpgpu-sim/.conda:/usr/lib/x86_64-linux-gnu:/usr/local/cuda-12.6/lib64:/usr/lib/x86_64-linux-gnu/
