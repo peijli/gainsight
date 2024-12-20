@@ -34,16 +34,3 @@ $TRACER/traces-processing/post-traces-processing $LOG_FILE_PATH/traces/kernelsli
 
 # Delete the .trace files to save space
 rm -rf $LOG_FILE_PATH/traces/*.trace
-
-# Run the Accel-Sim process with default configuration
-# stdbuf -oL $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/bin/release/accel-sim.out \
-# -trace ${LOG_FILE_PATH}/traces/kernelslist.g \
-# -config $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/gpgpu-sim/configs/tested-cfgs/SM89_RTX4090/gpgpusim.config \
-# -config $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/configs/tested-cfgs/SM89_RTX4090/trace.config | \
-# tee >(grep -E "L1|L2" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.cache.log) | \
-# tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.log);
-
-# # Parse the cache log
-# stdbuf -oL python3 parse_report.py "${LOG_FILE_PATH}/${LOG_FILE_NAME}.cache.log" | \
-# tee "${LOG_FILE_PATH}/${LOG_FILE_NAME}.python.log"
-

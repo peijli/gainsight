@@ -27,14 +27,15 @@ cp $PROJECT_ROOT/frontend/accel-sim-scripts/run_trace.sh $WD
 cp $PROJECT_ROOT/frontend/parse_report.py $WD
 
 # Read GPU architecture from command line, if not provided, use "SM89_RTX4090"
-ARCH=${2:-"SM89_RTX4090"}
-CONFIG_PATH="${ACCELSIM_ROOT}/gpgpu-sim/configs/tested-cfgs/${ARCH}"
+export SIM_ARCH=${2:-"SM89_RTX4090"}
+CONFIG_PATH="${ACCELSIM_ROOT}/gpgpu-sim/configs/tested-cfgs/${SIM_ARCH}"
 # CONFIG_PATH="/home/peli/gpgpu-sim/accel-sim-framework/gpu-simulator/gpgpu-sim/configs/tested-cfgs/${ARCH}"
 
 # Copy the configuration files to the working directory
 cp $CONFIG_PATH/* $WD
 
 # Print some information
+# TODO: modify this and restructure the execution method
 echo "Copied required files to the working directory: $WD"
 echo "You can now build and run the program using the following command:"
 echo "cd $WD && ./run.sh <program> <args>"

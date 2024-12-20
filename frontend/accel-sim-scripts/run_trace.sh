@@ -22,24 +22,11 @@ LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 PWD=$(pwd)
 mkdir -p $LOG_FILE_PATH
 
-# # remove the old traces
-# rm -rf $LOG_FILE_PATH/traces
-# mkdir -p $LOG_FILE_PATH/traces
-
-# TRACER=$HOME/gpgpu-sim/accel-sim-framework/util/tracer_nvbit/tracer_tool
-# env -C $LOG_FILE_PATH LD_PRELOAD=$TRACER/tracer_tool.so $PWD/$PROGRAM $2 $3 $4 $5
-
-# # Process the traces
-# $TRACER/traces-processing/post-traces-processing $LOG_FILE_PATH/traces/kernelslist
-
-# # Delete the .trace files to save space
-# rm -rf $LOG_FILE_PATH/traces/*.trace
-
 # Run the Accel-Sim process with default configuration
 stdbuf -oL $ACCELSIM_ROOT/bin/release/accel-sim.out \
 -trace ${LOG_FILE_PATH}/traces/kernelslist.g \
--config $ACCELSIM_ROOT/gpgpu-sim/configs/tested-cfgs/SM89_RTX4090/gpgpusim.config \
--config $ACCELSIM_ROOT/configs/tested-cfgs/SM89_RTX4090/trace.config | \
+-config $ACCELSIM_ROOT/gpgpu-sim/configs/tested-cfgs/$SIM_ARCH/gpgpusim.config \
+-config $ACCELSIM_ROOT/configs/tested-cfgs/$SIM_ARCH/trace.config | \
 tee >(grep -E "L1|L2" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.cache.log) | \
 tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.log);
 
