@@ -5,3 +5,4 @@ workloads/data
 __pycache__/
 *.pyc
 logs/
+bin/

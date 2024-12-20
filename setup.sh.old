@@ -1,0 +1,8 @@
+#!/bin/bash
+conda activate $HOME/gpgpu-sim/.conda
+export CUDA_INSTALL_PATH="$HOME/gpgpu-sim/.conda"
+export PATH=$CUDA_INSTALL_PATH/bin:$PATH
+# Since ld is dumb as rocks and couldn't tell the difference between lib64 and lib
+ln -sfn $HOME/gpgpu-sim/.conda/lib $HOME/gpgpu-sim/.conda/lib64
+# Get rid of system CUDA load library path
+export LD_LIBRARY_PATH="/home/peli/gpgpu-sim/.conda/lib:/home/peli/gpgpu-sim/.conda:/usr/lib/x86_64-linux-gnu:/usr/lib"
