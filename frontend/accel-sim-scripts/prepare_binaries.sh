@@ -9,10 +9,10 @@ if [ ! -d "$PROJECT_ROOT/lib/nvbit_release" ]; then
     rm $PROJECT_ROOT/lib/nvbit-Linux-x86_64-1.7-1.tar.bz2
     ln -sfn $PROJECT_ROOT/lib/nvbit_release $TRACER_PATH/nvbit_release
 fi
-make -C $TRACER_PATH -j
+# make -C $TRACER_PATH -j
 
 # Make accel-sim
-make -C $ACCELSIM_ROOT -j
+# make -C $ACCELSIM_ROOT -j
 
 # Read working directory from command line
 WD=$1
