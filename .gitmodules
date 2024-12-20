@@ -13,3 +13,6 @@
 [submodule "lib/pytorch-gpgpu-sim"]
 	path = lib/pytorch-gpgpu-sim
 	url = https://github.com/gpgpu-sim/pytorch-gpgpu-sim.git
+[submodule "workloads/DeepBench"]
+	path = workloads/DeepBench
+	url = https://github.com/baidu-research/DeepBench.git
