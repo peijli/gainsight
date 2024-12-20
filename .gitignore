@@ -1,1 +1,7 @@
 workloads/data
+.conda/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+logs/

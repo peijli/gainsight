@@ -1,0 +1,4 @@
+conda deactivate
+export PATH=$SYSTEM_PATH
+export LD_LIBRARY_PATH=$SYSTEM_LD_LIBRARY_PATH
+
