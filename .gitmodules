@@ -1,0 +1,12 @@
+[submodule "workloads/long-range-arena"]
+	path = workloads/long-range-arena
+	url = https://github.com/google-research/long-range-arena.git
+[submodule "workloads/gpu-app-collection"]
+	path = workloads/gpu-app-collection
+	url = https://github.com/accel-sim/gpu-app-collection.git
+[submodule "backend/accel-sim"]
+	path = backend/accel-sim
+	url = git@code.stanford.edu:peli/accel-sim.git
+[submodule "backend/esp-systolic-array"]
+	path = backend/esp-systolic-array
+	url = git@code.stanford.edu:peli/esp-systolic-array.git
