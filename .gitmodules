@@ -6,10 +6,10 @@
 	url = https://github.com/accel-sim/gpu-app-collection.git
 [submodule "backend/accel-sim"]
 	path = backend/accel-sim
-	url = git@code.stanford.edu:peli/accel-sim.git
+	url = git@code.stanford.edu:dsa-cache-lifetime-profiler/accel-sim.git
 [submodule "backend/esp-systolic-array"]
 	path = backend/esp-systolic-array
-	url = git@code.stanford.edu:peli/esp-systolic-array.git
+	url = git@code.stanford.edu:dsa-cache-lifetime-profiler/esp-systolic-array.git
 [submodule "lib/pytorch-gpgpu-sim"]
 	path = lib/pytorch-gpgpu-sim
 	url = https://github.com/gpgpu-sim/pytorch-gpgpu-sim.git
