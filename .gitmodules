@@ -10,3 +10,6 @@
 [submodule "backend/esp-systolic-array"]
 	path = backend/esp-systolic-array
 	url = git@code.stanford.edu:peli/esp-systolic-array.git
+[submodule "lib/pytorch-gpgpu-sim"]
+	path = lib/pytorch-gpgpu-sim
+	url = https://github.com/gpgpu-sim/pytorch-gpgpu-sim.git
