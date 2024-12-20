@@ -18,10 +18,10 @@ fi
 BASENAME=$(basename $PROGRAM)
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
 LOG_FILE_NAME="${BASENAME}_${TIMESTAMP}"
-LOG_FILE_PATH="/home/peli/gpgpu-sim/logs/${BASENAME}"
+LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 mkdir -p $LOG_FILE_PATH
 
-source $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/gpgpu-sim/setup_environment
+source $GPGPU_SIM/setup_environment
 
 make clean && make
 

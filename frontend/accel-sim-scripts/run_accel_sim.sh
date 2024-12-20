@@ -18,7 +18,7 @@ fi
 BASENAME=$(basename $PROGRAM)
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
 LOG_FILE_NAME="${BASENAME}_${TIMESTAMP}"
-LOG_FILE_PATH="/home/peli/gpgpu-sim/logs/${BASENAME}"
+LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 PWD=$(pwd)
 mkdir -p $LOG_FILE_PATH
 
@@ -26,7 +26,7 @@ mkdir -p $LOG_FILE_PATH
 rm -rf $LOG_FILE_PATH/traces
 mkdir -p $LOG_FILE_PATH/traces
 
-TRACER=$HOME/gpgpu-sim/accel-sim-framework/util/tracer_nvbit/tracer_tool
+TRACER=$GPGPU_SIM/accel-sim-framework/util/tracer_nvbit/tracer_tool
 env -C $LOG_FILE_PATH LD_PRELOAD=$TRACER/tracer_tool.so $PWD/$PROGRAM $2 $3 $4 $5
 
 # Process the traces

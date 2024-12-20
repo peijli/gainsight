@@ -18,7 +18,7 @@ fi
 BASENAME=$(basename $PROGRAM)
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
 LOG_FILE_NAME="${BASENAME}_${TIMESTAMP}"
-LOG_FILE_PATH="/home/peli/gpgpu-sim/logs/${BASENAME}"
+LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 PWD=$(pwd)
 mkdir -p $LOG_FILE_PATH
 
@@ -36,10 +36,10 @@ mkdir -p $LOG_FILE_PATH
 # rm -rf $LOG_FILE_PATH/traces/*.trace
 
 # Run the Accel-Sim process with default configuration
-stdbuf -oL $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/bin/release/accel-sim.out \
+stdbuf -oL $ACCELSIM_ROOT/bin/release/accel-sim.out \
 -trace ${LOG_FILE_PATH}/traces/kernelslist.g \
--config $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/gpgpu-sim/configs/tested-cfgs/SM89_RTX4090/gpgpusim.config \
--config $HOME/gpgpu-sim/accel-sim-framework/gpu-simulator/configs/tested-cfgs/SM89_RTX4090/trace.config | \
+-config $ACCELSIM_ROOT/gpgpu-sim/configs/tested-cfgs/SM89_RTX4090/gpgpusim.config \
+-config $ACCELSIM_ROOT/configs/tested-cfgs/SM89_RTX4090/trace.config | \
 tee >(grep -E "L1|L2" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.cache.log) | \
 tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.log);
 
