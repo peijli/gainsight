@@ -11,28 +11,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Compile tracer
-# if the nvbit release is not present, download it
-if [ ! -d "$PROJECT_ROOT/lib/nvbit_release" ]; then
-    wget https://github.com/NVlabs/NVBit/releases/download/1.7/nvbit-Linux-x86_64-1.7-1.tar.bz2 -P $PROJECT_ROOT/lib/
-    mkdir -p $PROJECT_ROOT/lib/nvbit_release
-    tar -xf $PROJECT_ROOT/lib/nvbit-Linux-x86_64-1.7-1.tar.bz2 -C $PROJECT_ROOT/lib/
-    rm $PROJECT_ROOT/lib/nvbit-Linux-x86_64-1.7-1.tar.bz2
-    ln -sfn $PROJECT_ROOT/lib/nvbit_release $TRACER_PATH/nvbit_release
-fi
-# make -C $TRACER_PATH -j
-
-# Make accel-sim
-# make -C $ACCELSIM_ROOT -j
+# This script might only be helpful for run_gpgpusim.sh
 
 # Read working directory from command line
 WD=$1
 
 # Copy run.sh and parse_report.py to the working directory
-# cp ~/gpgpu-sim/run_gpgpusim.sh $WD
-# cp ~/gpgpu-sim/run_accel_sim.sh $WD
-# cp ~/gpgpu-sim/run_trace.sh $WD
-# cp ~/gpgpu-sim/parse_report.py $WD
 cp $PROJECT_ROOT/frontend/accel-sim-scripts/run_accel_sim.sh $WD
 cp $PROJECT_ROOT/frontend/accel-sim-scripts/run_trace.sh $WD
 cp $PROJECT_ROOT/frontend/parse_report.py $WD

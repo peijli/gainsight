@@ -62,6 +62,8 @@ Please ensure that you use these two environment variables when building CUDA pr
 
 ## License
 
+This blurb is repeated at the beginning of each source code file in the repository. It is also included in the `LICENSE` file in the root directory of the repository.
+
 ```plaintext
 Copyright 2024 Peijing Li and Stanford University
 Licensed under the Apache License, Version 2.0 (the "License");
