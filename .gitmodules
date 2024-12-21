@@ -22,3 +22,6 @@
 [submodule "workloads/cs-149-hw3"]
 	path = workloads/cs-149-hw3
 	url = git@code.stanford.edu:peli/cs-149-hw3.git
+[submodule "workloads/cuda-samples"]
+	path = workloads/cuda-samples
+	url = https://github.com/NVIDIA/cuda-samples.git
