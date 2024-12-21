@@ -19,3 +19,6 @@
 [submodule "lib/pybind11"]
 	path = lib/pybind11
 	url = https://github.com/pybind/pybind11.git
+[submodule "workloads/cs-149-hw3"]
+	path = workloads/cs-149-hw3
+	url = git@code.stanford.edu:peli/cs-149-hw3.git
