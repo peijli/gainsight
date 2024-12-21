@@ -42,6 +42,7 @@ ln -sfn $CUDNN_PATH/lib $CUDNN_PATH/lib64
 # Get rid of system CUDA load library path
 export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH/lib64:$CUDNN_PATH/lib:$CONDA_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu:/usr/lib:"
 echo "LD_LIBRARY_PATH: $LD_LIBRARY_PATH"
+export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDNN_PATH/lib64 -L$CUDNN_PATH/lib -L$CONDA_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
 echo "PATH: $PATH"
 echo "Environment setup complete"
 echo ""
