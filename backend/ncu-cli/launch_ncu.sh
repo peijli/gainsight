@@ -34,15 +34,10 @@ LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 mkdir -p $LOG_FILE_PATH
 NCU_OUTPUT_FILE="${LOG_FILE_PATH}/${LOG_FILE_NAME}.ncu-rep"
 
-# NCU_ARGS="--force-overwrite --section ComputeWorkloadAnalysis --section InstructionStats --section MemoryWorkloadAnalysis --section MemoryWorkloadAnalysis_Chart --section MemoryWorkloadAnalysis_Tables --section PmSampling --section PmSampling_WarpStates --section SourceCounters --section SpeedOfLight --section SpeedOfLight_RooflineChart --section WorkloadDistribution --rule FPInstructions --rule HighPipeUtilization --rule LaunchConfiguration --rule Memory --rule MemoryApertureUsage --rule MemoryCacheAccessPattern --rule MemoryL2Compression --rule PCSamplingData --rule PMSamplingData --rule SOLFPRoofline --rule SharedMemoryConflicts --rule SlowPipeLimiter --rule UncoalescedGlobalAccess --rule UncoalescedSharedAccess --rule WorkloadImbalance"
-
 # TODO: Rewrite this as custom metric section configuration
-NCU_METRICS="sm__cycles_elapsed,l1tex__cycles_active,l1tex__t_sectors,l1tex__t_sectors_lookup_hit,l1tex__t_sectors_lookup_miss,l1tex__t_sectors_pipe_lsu_mem_local_op_st,l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit,l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_miss,l1tex__t_sectors_pipe_lsu_mem_global_op_st,l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit,l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_miss,l1tex__t_bytes,l1tex__t_bytes_pipe_lsu_mem_local_op_st,l1tex__t_bytes_pipe_lsu_mem_local_op_st_lookup_hit,l1tex__t_bytes_pipe_lsu_mem_local_op_st_lookup_miss,l1tex__t_bytes_pipe_lsu_mem_global_op_st,l1tex__t_bytes_pipe_lsu_mem_global_op_st_lookup_hit,l1tex__t_bytes_pipe_lsu_mem_global_op_st_lookup_miss,lts__t_bytes,lts__cycles_active,lts__t_sectors,lts__t_sectors_lookup_hit,lts__t_sectors_lookup_miss,lts__t_sectors_op_read,lts__t_sectors_op_read_lookup_hit,lts__t_sectors_op_read_lookup_miss,lts__t_sectors_op_write,lts__t_sectors_op_write_lookup_hit,lts__t_sectors_op_write_lookup_miss"
+NCU_METRICS="sm__cycles_elapsed,l1tex__cycles_active,l1tex__t_sectors,l1tex__t_sectors_lookup_hit,l1tex__t_sectors_lookup_miss,l1tex__t_sectors_pipe_lsu_mem_local_op_st,l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit,l1tex__t_sectors_pipe_lsu_mem_global_op_st,l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit,l1tex__m_xbar2l1tex_read_sectors_mem_lg_op_ld,lts__cycles_active,lts__t_sectors,lts__t_sectors_lookup_hit,lts__t_sectors_lookup_miss,lts__t_sectors_op_write,lts__t_sectors_op_write_lookup_hit,lts__t_sectors_aperture_device_lookup_miss,lts__t_sectors_aperture_peer_lookup_miss,lts__t_sectors_aperture_sysmem_lookup_miss,lts__t_sector_hit_rate,lts__t_sector_op_write_hit_rate,"
 
 EXPORT_ARGS="--csv --log-file ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv"
-
-# EXPORT_ARGS="--export ${LOG_FILE_PATH}/${LOG_FILE_NAME}.ncu-rep"
-# EXPORT_ARGS=""
 
 $NCU --config-file off $EXPORT_ARGS --force-overwrite --metrics $NCU_METRICS $PROGRAM $ARGS
 echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv for the Nsight Compute report"
