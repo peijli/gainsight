@@ -25,3 +25,6 @@
 [submodule "workloads/cuda-samples"]
 	path = workloads/cuda-samples
 	url = https://github.com/NVIDIA/cuda-samples.git
+[submodule "workloads/pytorch-examples"]
+	path = workloads/pytorch-examples
+	url = https://github.com/pytorch/examples.git
