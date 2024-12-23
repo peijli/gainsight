@@ -26,6 +26,9 @@ if [ ! -f $PROGRAM ]; then
     exit 1
 fi
 
+shift
+ARGS=$@
+
 BASENAME=$(basename $PROGRAM)
 LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 PWD=$(pwd)
@@ -36,7 +39,7 @@ rm -rf $LOG_FILE_PATH/traces
 mkdir -p $LOG_FILE_PATH/traces
 
 TRACER=$ACCELSIM_ROOT/../util/tracer_nvbit/tracer_tool
-env -C $LOG_FILE_PATH LD_PRELOAD=$TRACER/tracer_tool.so $PWD/$PROGRAM $2 $3 $4 $5
+env -C $LOG_FILE_PATH LD_PRELOAD=$TRACER/tracer_tool.so $PWD/$PROGRAM $ARGS
 
 # Process the traces
 $TRACER/traces-processing/post-traces-processing $LOG_FILE_PATH/traces/kernelslist
