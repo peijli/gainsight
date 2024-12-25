@@ -51,6 +51,10 @@ profile_results = profile_results[["Kernel Name", "Metric Name", "Metric Unit", 
 # Convert the "Metric Value" column to numeric; a value such as "18,808.12" will be converted to 18808.12
 profile_results["Metric Value"] = pd.to_numeric(profile_results["Metric Value"].str.replace(",", ""), errors="coerce")
 
+# Create a results DataFrame to store the results of the analysis
+# with columns for kernel name, L1 access time, L1 read frequency, L1 write frequency, L1 lifetime, L2 access time, L2 read frequency, L2 write frequency, and L2 lifetime
+results = pd.DataFrame(columns=["Kernel Name", "Kernel Execution Time", "L1 Access Time", "L1 Read Frequency", "L1 Write Frequency", "L1 Lifetime", "L2 Access Time", "L2 Read Frequency", "L2 Write Frequency", "L2 Lifetime"])
+
 # Iterate through each unique value in the "Kernel Name" column
 for kernel_name in profile_results["Kernel Name"].unique():
     # Filter the DataFrame to only include rows with the current kernel name
@@ -162,10 +166,88 @@ for kernel_name in profile_results["Kernel Name"].unique():
     # Calculate load and store frequencies
     l2_read_access = kernel_results[kernel_results["Metric Name"] == "lts__t_sectors_op_read.sum"]["Metric Value"].values[0]
     l2_read_freq = l2_read_access / l2_access_time
-    l2_write_freq = (l2_write_access + l2_fetch) / l2_access
+    l2_write_freq = (l2_write_access + l2_fetch) / l2_write_access
 
     # Print the L2 write hit rate
     print(f"L2 Writes: {l2_write_access}")
     print(f"L2 Read Frequency: {l2_read_freq} ns per sector load, or {1000/l2_read_freq} MHz")
     print(f"L2 Write Frequency: {l2_write_freq} ns per sector store, or {1000/l2_write_freq} MHz")
     print(f"L2 Approximated Lifetime: {l2_lifetime} ns\n")
+    
+    # Create a new DataFrame with the new data
+    new_data = pd.DataFrame([{
+        "Kernel Name": kernel_name,
+        "Kernel Execution Time": kernel_execution_time,
+        "L1 Access Time": l1_access_time,
+        "L1 Read Frequency": l1_load_freq,
+        "L1 Write Frequency": l1_store_freq,
+        "L1 Lifetime": l1_lifetime,
+        "L2 Access Time": l2_access_time,
+        "L2 Read Frequency": l2_read_freq,
+        "L2 Write Frequency": l2_write_freq,
+        "L2 Lifetime": l2_lifetime
+    }])
+    
+    # Concatenate the new data with the existing results DataFrame
+    results = pd.concat([results, new_data], ignore_index=True)
+
+# Add an index column to the DataFrame
+results['Index'] = results.index
+# Convert the index into string
+results['Index'] = results['Index'].astype(str)
+
+# Create a correspondence table
+correspondence_table = results[['Index', 'Kernel Name']]
+
+# Set pandas options to display the full table without cutting off string fields
+pd.set_option('display.max_colwidth', 120)
+pd.set_option('display.max_rows', None)
+pd.set_option('display.max_columns', None)
+# Print the correspondence table
+print(correspondence_table)
+
+# Create a figure and axis for L1 metrics
+fig, ax = plt.subplots(2, 2, figsize=(15, 10))
+
+# Plot the L1 access time
+sns.barplot(x="L1 Access Time", y="Index", data=results, ax=ax[0, 0])
+ax[0, 0].set_title("L1 Access Time (ns)")
+
+# Plot the L1 read frequency
+sns.barplot(x="L1 Read Frequency", y="Index", data=results, ax=ax[0, 1])
+
+# Plot the L1 write frequency
+sns.barplot(x="L1 Write Frequency", y="Index", data=results, ax=ax[1, 0])
+
+# Plot the L1 lifetime
+sns.barplot(x="L1 Lifetime", y="Index", data=results, ax=ax[1, 1])
+
+# Display the plot
+plt.tight_layout()
+
+# Save the plot to a file
+plt.savefig("l1_metrics.png")
+
+# Clear the figure to prepare for L2 metrics
+plt.clf()
+
+# Create a new figure and axis for L2 metrics
+fig, ax = plt.subplots(2, 2, figsize=(15, 10))
+
+# Plot the L2 access time
+sns.barplot(x="L2 Access Time", y="Index", data=results, ax=ax[0, 0])
+
+# Plot the L2 read frequency
+sns.barplot(x="L2 Read Frequency", y="Index", data=results, ax=ax[0, 1])
+
+# Plot the L2 write frequency
+sns.barplot(x="L2 Write Frequency", y="Index", data=results, ax=ax[1, 0])
+
+# Plot the L2 lifetime
+sns.barplot(x="L2 Lifetime", y="Index", data=results, ax=ax[1, 1])
+
+# Display the plot
+plt.tight_layout()
+
+# Save the plot to a file
+plt.savefig("l2_metrics.png")
