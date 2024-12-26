@@ -9,5 +9,7 @@ bin/
 condaenv*
 *.ppm
 backend/ncu-nvbit/libnvbit.a
+backend/ncu-nvbit/cupti_samples
+backend/ncu-nvbit/cupti_docs
 *.o
 *.so
