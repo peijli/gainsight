@@ -28,3 +28,6 @@
 [submodule "workloads/pytorch-examples"]
 	path = workloads/pytorch-examples
 	url = https://github.com/pytorch/examples.git
+[submodule "lib/nvbit_release"]
+	path = lib/nvbit_release
+	url = git@code.stanford.edu:dsa-cache-lifetime-profiler/nvbit-1.7.git

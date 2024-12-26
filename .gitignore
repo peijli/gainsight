@@ -7,6 +7,7 @@ __pycache__/
 logs/
 bin/
 condaenv*
-lib/nvbit_release/
-backend/ncu-cli/available_metrics.txt
 *.ppm
+backend/ncu-nvbit/libnvbit.a
+*.o
+*.so
