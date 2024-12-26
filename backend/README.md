@@ -35,3 +35,28 @@ sys     0m1.676s
 - [x] Modify environment setup scripts in accel-sim to work with new paths
 - [ ] Modify README files in submodules to reflect contributor, versions, and other relevant information
 - [ ] Rewrite this README to reflect the new structure and purpose of the repository
+
+## Code stub for getting CUDA device properties
+
+```cpp
+#include <stdio.h>
+
+// Call the cudaGetDeviceProperties function to get the properties of the CUDA device
+
+int main() {
+    int nDevices;
+    cudaGetDeviceCount(&nDevices);
+    for (int i = 0; i < nDevices; i++) {
+        cudaDeviceProp prop;
+        cudaGetDeviceProperties(&prop, i);
+        printf("Device Number: %d\n", i);
+        printf("  Device name: %s\n", prop.name);
+        printf("  Memory Clock Rate (KHz): %d\n",
+               prop.memoryClockRate);
+        printf("  Memory Bus Width (bits): %d\n",
+               prop.memoryBusWidth);
+        printf("  Peak Memory Bandwidth (GB/s): %f\n\n",
+               2.0 * prop.memoryClockRate * (prop.memoryBusWidth / 8) / 1.0e6);
+    }
+}
+```
