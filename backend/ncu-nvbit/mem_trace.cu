@@ -45,6 +45,15 @@
 
 #define CHANNEL_SIZE (1l << 20)
 
+#define SECTOR_SIZE 32
+#define CACHE_LINE_SIZE 128
+#define L1_SIZE 262144
+#define L2_SIZE 52428800
+#define L1_SECTORS 8192
+#define L1_LINES 2048
+#define L2_SECTORS 1638400
+#define L2_LINES 409600
+
 struct CTXstate {
     /* context id */
     int id;
@@ -108,10 +117,12 @@ void nvbit_at_init() {
         instr_end_interval, "INSTR_END", UINT32_MAX,
         "End of the instruction interval where to apply instrumentation");
     GET_VAR_INT(verbose, "TOOL_VERBOSE", 0, "Enable verbosity inside the tool");
-    GET_VAR_INT(mangled, "MANGLED_NAMES", 1,
-        "Print kernel names mangled or not");
-    std::string pad(100, '-');
-    printf("%s\n", pad.c_str());
+    GET_VAR_INT(mangled, "MANGLED_NAMES", 0, "Print kernel names mangled or not");
+    // print padding if the NOBANNER environment variable is not set
+    if (getenv("NOBANNER") == NULL) {
+        std::string pad(100, '-');
+        printf("%s\n", pad.c_str());
+    }
 
     /* set mutex as recursive */
     pthread_mutexattr_t attr;
@@ -267,18 +278,18 @@ uint32_t try_instrument_function(
     if(verbose) {
         if (cbid == API_CUDA_cuLaunchKernelEx_ptsz ||
         cbid == API_CUDA_cuLaunchKernelEx) {
-        cuLaunchKernelEx_params* p = (cuLaunchKernelEx_params*)params;
-        printf(
-            "MEMTRACE: CTX 0x%016lx - LAUNCH - Kernel pc 0x%016lx - "
-            "Kernel name %s - grid launch id %ld - grid size %d,%d,%d "
-            "- block size %d,%d,%d - nregs %d - shmem %d - cuda stream "
-            "id %ld\n",
-            (uint64_t)ctx, pc, func_name, grid_launch_id,
-            p->config->gridDimX, p->config->gridDimY,
-            p->config->gridDimZ, p->config->blockDimX,
-            p->config->blockDimY, p->config->blockDimZ, nregs,
-            shmem_static_nbytes + p->config->sharedMemBytes,
-            (uint64_t)p->config->hStream);
+            cuLaunchKernelEx_params* p = (cuLaunchKernelEx_params*)params;
+            printf(
+                "MEMTRACE: CTX 0x%016lx - LAUNCH - Kernel pc 0x%016lx - "
+                "Kernel name %s - grid launch id %ld - grid size %d,%d,%d "
+                "- block size %d,%d,%d - nregs %d - shmem %d - cuda stream "
+                "id %ld\n",
+                (uint64_t)ctx, pc, func_name, grid_launch_id,
+                p->config->gridDimX, p->config->gridDimY,
+                p->config->gridDimZ, p->config->blockDimX,
+                p->config->blockDimY, p->config->blockDimZ, nregs,
+                shmem_static_nbytes + p->config->sharedMemBytes,
+                (uint64_t)p->config->hStream);
         } else {
             cuLaunchKernel_params* p = (cuLaunchKernel_params*)params;
             printf(
@@ -381,22 +392,22 @@ void* recv_thread_fun(void* args) {
                     (mem_access_t*)&recv_buffer[num_processed_bytes];
                 
                 process_addrs(ma->addrs, 32, ma->kernel_launch_id, ma->sm_id);
-                if(verbose) {
-                    std::stringstream ss;
-                    // print the memory access
-                    ss << "CTX " << HEX(ctx) << " - grid_launch_id "
-                        << ma->grid_launch_id << " - CTA " << ma->cta_id_x << ","
-                        << ma->cta_id_y << "," << ma->cta_id_z << " - warp "
-                        << ma->warp_id << " - " << id_to_opcode_map[ma->opcode_id]
-                        << " - on SM " << ma->sm_id << " - addrs: ";
-                    for (int i = 0; i < 32; i++) {
-                        uint64_t addr = ma->addrs[i];
-                        // 32 bytes per sector of L1 cache
-                        uint64_t cache_line = addr >> 5;
-                        ss << HEX(cache_line) << " ";
-                    }
-                    printf("MEMTRACE: %s\n", ss.str().c_str());
-                }
+                // if(verbose) {
+                //     std::stringstream ss;
+                //     // print the memory access
+                //     ss << "CTX " << HEX(ctx) << " - grid_launch_id "
+                //         << ma->grid_launch_id << " - CTA " << ma->cta_id_x << ","
+                //         << ma->cta_id_y << "," << ma->cta_id_z << " - warp "
+                //         << ma->warp_id << " - " << id_to_opcode_map[ma->opcode_id]
+                //         << " - on SM " << ma->sm_id << " - addrs: ";
+                //     for (int i = 0; i < 32; i++) {
+                //         uint64_t addr = ma->addrs[i];
+                //         // 32 bytes per sector of L1 cache
+                //         uint64_t cache_line = addr >> 7;
+                //         ss << HEX(cache_line) << " ";
+                //     }
+                //     printf("MEMTRACE: %s\n", ss.str().c_str());
+                // }
                 num_processed_bytes += sizeof(mem_access_t);
             }
         }
@@ -463,11 +474,13 @@ void process_addrs(uint64_t* addrs, int num_addrs, uint32_t k_id, uint32_t sm_id
         uint64_t addr = addrs[i];
         // 32 bytes per sector of L1 cache
         uint64_t cache_line = addr >> 5;
+        uint64_t l1_sector_set = cache_line % L1_SECTORS;
+        uint64_t l2_sector_set = cache_line % L2_SECTORS;
         // Add the cache line to the set of unique cache lines if it is not already there
-        unique_cache_lines_global.insert(cache_line);
-        unique_cache_lines_kernel[k_id].insert(cache_line);
+        unique_cache_lines_global.insert(l2_sector_set);
+        unique_cache_lines_kernel[k_id].insert(l2_sector_set);
         if (sm_id == 0) {
-            unique_cache_lines_kernel_sm0[k_id].insert(cache_line);
+            unique_cache_lines_kernel_sm0[k_id].insert(l1_sector_set);
         }
     }
 }

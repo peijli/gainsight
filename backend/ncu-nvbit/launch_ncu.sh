@@ -43,3 +43,9 @@ EXPORT_ARGS="--csv --log-file ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv"
 
 $NCU $NCU_ARGS --metrics $NCU_METRICS $EXPORT_ARGS $PROGRAM $ARGS
 echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv for the Nsight Compute report"
+
+# Run NVBit
+echo "Running NVBit"
+NVBIT_LIB=$PROJECT_ROOT/backend/ncu-nvbit/ncu-nvbit.so
+NOBANNER=1 MANGLED_NAMES=0 CUDA_INJECTION64_PATH=$NVBIT_LIB $PROGRAM $ARGS 2>&1 > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit
+echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit for the NVBit output"

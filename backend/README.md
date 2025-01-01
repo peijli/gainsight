@@ -4,6 +4,13 @@ Place for simulator and instrumentation backends. Should include AccelSim/GPGPU-
 
 > GPGPU-Sim version 4.2.0 (build gpgpu-sim_git-commit-667834cf-modified_21.0) configured with AccelWattch.
 
+## Using NVBit
+
+```bash
+# Assuming working directory is the root of the repository
+CUDA_INJECTION64_PATH=./backend/ncu-nvbit/ncu-nvbit.so [application]
+```
+
 ## Nsight Compute Slowdown
 
 ```bash
@@ -39,24 +46,16 @@ sys     0m1.676s
 ## Code stub for getting CUDA device properties
 
 ```cpp
-#include <stdio.h>
-
 // Call the cudaGetDeviceProperties function to get the properties of the CUDA device
-
-int main() {
-    int nDevices;
-    cudaGetDeviceCount(&nDevices);
-    for (int i = 0; i < nDevices; i++) {
-        cudaDeviceProp prop;
-        cudaGetDeviceProperties(&prop, i);
-        printf("Device Number: %d\n", i);
-        printf("  Device name: %s\n", prop.name);
-        printf("  Memory Clock Rate (KHz): %d\n",
-               prop.memoryClockRate);
-        printf("  Memory Bus Width (bits): %d\n",
-               prop.memoryBusWidth);
-        printf("  Peak Memory Bandwidth (GB/s): %f\n\n",
-               2.0 * prop.memoryClockRate * (prop.memoryBusWidth / 8) / 1.0e6);
-    }
+int nDevices;
+cudaGetDeviceCount(&nDevices);
+for (int i = 0; i < nDevices; i++) {
+    cudaDeviceProp prop;
+    cudaGetDeviceProperties(&prop, i);
+    printf("Device Number: %d\n", i);
+    printf("  Device name: %s\n", prop.name);
+    printf("  Memory Bus Width (bits): %d\n", prop.memoryBusWidth);
+    printf("  Peak Memory Bandwidth (GB/s): %f\n\n", 
+            2.0 * prop.memoryClockRate * (prop.memoryBusWidth / 8) / 1.0e6);
 }
 ```
