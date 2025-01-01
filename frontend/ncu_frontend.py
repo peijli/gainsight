@@ -161,12 +161,12 @@ for kernel_name in profile_results["Kernel Name"].unique():
     l1_lifetime = l1_access_time * l1_sector_count / (l1_store_hit + l1_fetch)
 
     # Calculate load and store frequencies
-    l1_load_access_global = kernel_results[kernel_results["Metric Name"] == "l1tex__t_sectors_pipe_lsu_mem_global_op_ld.avg"]["Metric Value"].values[0]
-    l1_load_access_local = kernel_results[kernel_results["Metric Name"] == "l1tex__t_sectors_pipe_lsu_mem_local_op_ld.avg"]["Metric Value"].values[0]
-    l1_load = l1_load_access_global + l1_load_access_local
-    # TODO: Should I include reads from L1 during write back?
-    l1_load_freq = l1_load / l1_access_time
-    l1_store_freq = (l1_store + l1_fetch) / l1_access_time
+    l1_load_access_global = kernel_results[kernel_results["Metric Name"] == "l1tex__t_requests_pipe_lsu_mem_global_op_ld.avg"]["Metric Value"].values[0]
+    l1_load_access_local = kernel_results[kernel_results["Metric Name"] == "l1tex__t_requests_pipe_lsu_mem_local_op_ld.avg"]["Metric Value"].values[0]
+    l1_store_access_global = kernel_results[kernel_results["Metric Name"] == "l1tex__t_requests_pipe_lsu_mem_global_op_st.avg"]["Metric Value"].values[0]
+    l1_store_access_local = kernel_results[kernel_results["Metric Name"] == "l1tex__t_requests_pipe_lsu_mem_local_op_st.avg"]["Metric Value"].values[0]
+    l1_load_freq = (l1_load_access_global + l1_load_access_local) / l1_access_time
+    l1_store_freq = (l1_store_access_global + l1_store_access_local) / l1_access_time
 
     # Print the kernel name, execution time, and L1 store hit rate
     print(f"Kernel Name: {kernel_name}")
@@ -218,9 +218,10 @@ for kernel_name in profile_results["Kernel Name"].unique():
     l2_lifetime = l2_access_time * l2_sector_count / (l2_write_hit + l2_fetch)
     
     # Calculate load and store frequencies
-    l2_read_access = kernel_results[kernel_results["Metric Name"] == "lts__t_sectors_op_read.sum"]["Metric Value"].values[0]
-    l2_read_freq = l2_read_access / l2_access_time
-    l2_write_freq = (l2_write_access + l2_fetch) / l2_write_access
+    l2_read_requests = kernel_results[kernel_results["Metric Name"] == "lts__t_requests_op_read.sum"]["Metric Value"].values[0]
+    l2_write_requests = kernel_results[kernel_results["Metric Name"] == "lts__t_requests_op_write.sum"]["Metric Value"].values[0]
+    l2_read_freq = l2_read_requests / l2_access_time
+    l2_write_freq = l2_write_requests / l2_access_time
 
     # Print the L2 write hit rate
     print(f"L2 Writes: {l2_write_access}")
