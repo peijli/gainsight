@@ -91,12 +91,12 @@ uint64_t grid_launch_id = 0;
 void* recv_thread_fun(void* args);
 
 // maximum number of kernels to instrument
-#define MAX_KERNELS 100
+#define MAX_KERNELS 256
 // kernel id counter; the id to assign to the next kernel
 uint32_t kernel_id = 0;
 // lookup table for kernel id
-std::unordered_map<CUfunction, uint32_t> kernel_id_map;
-std::unordered_map<uint32_t, std::string> kernel_id_to_name;
+std::unordered_map<CUfunction, std::unordered_set<uint32_t>> kernel_id_map;
+std::unordered_map<uint32_t, CUfunction> id_kernel_map;
 
 // flag to determine if kernel names should be printed mangled or not
 int mangled = 0;
@@ -236,21 +236,25 @@ uint32_t try_instrument_function(
         CUcontext ctx, CUfunction func, 
         nvbit_api_cuda_t cbid, void* params) {
 
-    // skip kernel if it has already been instrumented
-    if (kernel_id_map.find(func) != kernel_id_map.end()) {
-        return kernel_id_map[func];
-    }
+    /* get function name and pc */        
+    std::string kernel_name = nvbit_get_func_name(ctx, func, mangled);
+    uint64_t pc = nvbit_get_func_addr(func);
 
-    // stop instrumenting if we have instrumented the maximum number of kernels
-    if (kernel_id >= MAX_KERNELS) {
-        /* keep record of total number of launched kernels */
-        int new_kernel_id = kernel_id++;
-        return new_kernel_id;
-    }
+    // skip kernel if it has already been instrumented
+    // if (kernel_id_map.find(kernel_name) != kernel_id_map.end()) {
+    //     return kernel_id_map[kernel_name];
+    // }
+
     // map the function to a new kernel id
     int new_kernel_id = kernel_id++;
-    kernel_id_map[func] = new_kernel_id;
-    kernel_id_to_name[new_kernel_id] = nvbit_get_func_name(ctx, func, mangled);
+    if (kernel_id_map.find(func) == kernel_id_map.end()) {
+        kernel_id_map[func] = std::unordered_set<uint32_t>();
+    }
+    kernel_id_map[func].insert(new_kernel_id);
+    id_kernel_map[new_kernel_id] = func;
+
+    // stop instrumenting if we have instrumented the maximum number of kernels
+    if (kernel_id >= MAX_KERNELS) return new_kernel_id;
 
     /* instrument */
     instrument_function_if_needed(ctx, func, new_kernel_id);
@@ -262,11 +266,7 @@ uint32_t try_instrument_function(
     int shmem_static_nbytes = 0;
     CUDA_SAFECALL(
         cuFuncGetAttribute(&shmem_static_nbytes,
-            CU_FUNC_ATTRIBUTE_SHARED_SIZE_BYTES, func));
-
-    /* get function name and pc */
-    const char* func_name = nvbit_get_func_name(ctx, func);
-    uint64_t pc = nvbit_get_func_addr(func);
+            CU_FUNC_ATTRIBUTE_SHARED_SIZE_BYTES, func));    
 
     /* set grid launch id at launch time */
     nvbit_set_at_launch(ctx, func, (uint64_t)&grid_launch_id);
@@ -284,7 +284,7 @@ uint32_t try_instrument_function(
                 "Kernel name %s - grid launch id %ld - grid size %d,%d,%d "
                 "- block size %d,%d,%d - nregs %d - shmem %d - cuda stream "
                 "id %ld\n",
-                (uint64_t)ctx, pc, func_name, grid_launch_id,
+                (uint64_t)ctx, pc, kernel_name, grid_launch_id,
                 p->config->gridDimX, p->config->gridDimY,
                 p->config->gridDimZ, p->config->blockDimX,
                 p->config->blockDimY, p->config->blockDimZ, nregs,
@@ -297,7 +297,7 @@ uint32_t try_instrument_function(
                 "Kernel name %s - grid launch id %ld - grid size %d,%d,%d "
                 "- block size %d,%d,%d - nregs %d - shmem %d - cuda stream "
                 "id %ld\n",
-                (uint64_t)ctx, pc, func_name, grid_launch_id, p->gridDimX,
+                (uint64_t)ctx, pc, kernel_name, grid_launch_id, p->gridDimX,
                 p->gridDimY, p->gridDimZ, p->blockDimX, p->blockDimY,
                 p->blockDimZ, nregs,
                 shmem_static_nbytes + p->sharedMemBytes,
@@ -392,22 +392,6 @@ void* recv_thread_fun(void* args) {
                     (mem_access_t*)&recv_buffer[num_processed_bytes];
                 
                 process_addrs(ma->addrs, 32, ma->kernel_launch_id, ma->sm_id);
-                // if(verbose) {
-                //     std::stringstream ss;
-                //     // print the memory access
-                //     ss << "CTX " << HEX(ctx) << " - grid_launch_id "
-                //         << ma->grid_launch_id << " - CTA " << ma->cta_id_x << ","
-                //         << ma->cta_id_y << "," << ma->cta_id_z << " - warp "
-                //         << ma->warp_id << " - " << id_to_opcode_map[ma->opcode_id]
-                //         << " - on SM " << ma->sm_id << " - addrs: ";
-                //     for (int i = 0; i < 32; i++) {
-                //         uint64_t addr = ma->addrs[i];
-                //         // 32 bytes per sector of L1 cache
-                //         uint64_t cache_line = addr >> 7;
-                //         ss << HEX(cache_line) << " ";
-                //     }
-                //     printf("MEMTRACE: %s\n", ss.str().c_str());
-                // }
                 num_processed_bytes += sizeof(mem_access_t);
             }
         }
@@ -437,21 +421,26 @@ void nvbit_at_ctx_term(CUcontext ctx) {
     pthread_mutex_lock(&mutex);
     skip_callback_flag = true;
     printf("MEMTRACE: TERMINATING CONTEXT %p\n", ctx);
+    printf("MEMTRACE: Size of kernel_id_map: %lu\n", kernel_id_map.size());
+    printf("MEMTRACE: Size of id_kernel_map: %lu\n", id_kernel_map.size());
+    printf("MEMTRACE: Size of unique_cache_lines_global: %lu\n", unique_cache_lines_global.size());
+    printf("MEMTRACE: Size of unique_cache_lines_kernel: %lu\n", unique_cache_lines_kernel.size());
+    printf("MEMTRACE: Size of unique_cache_lines_kernel_sm0: %lu\n", unique_cache_lines_kernel_sm0.size());
 
     // print number of unique cache lines accessed by the program
     printf("MEMTRACE: Number of unique cache lines accessed by the program: %lu\n", unique_cache_lines_global.size());
     // print number of unique cache lines accessed by each kernel
     for (auto it = unique_cache_lines_kernel_sm0.begin(); it != unique_cache_lines_kernel_sm0.end(); ++it) {
-        // get the name of the kernel
-        std::string kernel_name = kernel_id_to_name[it->first];
-        printf("MEMTRACE: Number of unique lines accessed by L1 cache of kernel %s: %lu\n", kernel_name.c_str(), it->second.size());
+        printf("MEMTRACE: Kernel ID %d - L1 unique sectors: %lu\n", it->first, it->second.size());
     }
     for (auto it = unique_cache_lines_kernel.begin(); it != unique_cache_lines_kernel.end(); ++it) {
-        // get the name of the kernel
-        std::string kernel_name = kernel_id_to_name[it->first];
-        printf("MEMTRACE: Number of unique lines accessed by L2 cache of kernel %s: %lu\n", kernel_name.c_str(), it->second.size());
+        printf("MEMTRACE: Kernel ID %d - L2 unique sectors %lu\n", it->first, it->second.size());
     }
 
+    // Print the mapping of kernel id to kernel name
+    for (auto it = id_kernel_map.begin(); it != id_kernel_map.end(); ++it) {
+        printf("MEMTRACE: Kernel ID %d - Mangled name %s - Unmangled name %s\n", it->first, nvbit_get_func_name(ctx, it->second, 1), nvbit_get_func_name(ctx, it->second, 0));
+    }
 
     /* get context state from map */
     assert(ctx_state_map.find(ctx) != ctx_state_map.end());
