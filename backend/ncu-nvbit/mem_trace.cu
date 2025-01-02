@@ -91,7 +91,7 @@ uint64_t grid_launch_id = 0;
 void* recv_thread_fun(void* args);
 
 // maximum number of kernels to instrument
-#define MAX_KERNELS 256
+#define MAX_KERNELS 1024
 // kernel id counter; the id to assign to the next kernel
 uint32_t kernel_id = 0;
 // lookup table for kernel id
@@ -434,12 +434,12 @@ void nvbit_at_ctx_term(CUcontext ctx) {
         printf("MEMTRACE: Kernel ID %d - L1 unique sectors: %lu\n", it->first, it->second.size());
     }
     for (auto it = unique_cache_lines_kernel.begin(); it != unique_cache_lines_kernel.end(); ++it) {
-        printf("MEMTRACE: Kernel ID %d - L2 unique sectors %lu\n", it->first, it->second.size());
+        printf("MEMTRACE: Kernel ID %d - L2 unique sectors: %lu\n", it->first, it->second.size());
     }
 
     // Print the mapping of kernel id to kernel name
     for (auto it = id_kernel_map.begin(); it != id_kernel_map.end(); ++it) {
-        printf("MEMTRACE: Kernel ID %d - Mangled name %s - Unmangled name %s\n", it->first, nvbit_get_func_name(ctx, it->second, 1), nvbit_get_func_name(ctx, it->second, 0));
+        printf("MEMTRACE: Kernel ID %d - Mangled name: %s - Unmangled name: %s\n", it->first, nvbit_get_func_name(ctx, it->second, 1), nvbit_get_func_name(ctx, it->second, 0));
     }
 
     /* get context state from map */

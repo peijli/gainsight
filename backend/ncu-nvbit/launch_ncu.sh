@@ -33,19 +33,21 @@ LOG_FILE_NAME="${BASENAME}_${TIMESTAMP}"
 LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
 mkdir -p $LOG_FILE_PATH
 NCU_OUTPUT_FILE="${LOG_FILE_PATH}/${LOG_FILE_NAME}.ncu-rep"
+NCU_LOG_FILE="${LOG_FILE_PATH}/${LOG_FILE_NAME}.log"
 
-NCU_ARGS="--config-file off  --force-overwrite --clock-control none --graph-profiling graph"
+NCU_ARGS="--config-file off  --force-overwrite --clock-control none --graph-profiling graph --rename-kernels off"
 
 # TODO: Rewrite this as custom metric section configuration
-NCU_METRICS="sm__cycles_elapsed,l1tex__cycles_active,l1tex__t_sectors_lookup_hit,l1tex__t_sectors_lookup_miss,l1tex__t_sectors_pipe_lsu_mem_local_op_st,l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit,l1tex__t_sectors_pipe_lsu_mem_global_op_st,l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit,l1tex__t_requests_pipe_lsu_mem_global_op_ld,l1tex__t_requests_pipe_lsu_mem_global_op_st,l1tex__t_requests_pipe_lsu_mem_local_op_ld,l1tex__t_requests_pipe_lsu_mem_local_op_st,l1tex__m_xbar2l1tex_read_sectors_mem_lg_op_ld,l1tex__m_l1tex2xbar_write_sectors_mem_lg_op_st,lts__cycles_active,lts__t_sectors_lookup_hit,lts__t_sectors_lookup_miss,lts__t_sectors_op_write,lts__t_requests_op_write,lts__t_requests_op_read,lts__t_sectors_op_write_lookup_hit,lts__t_sectors_aperture_device_lookup_miss,lts__t_sectors_aperture_peer_lookup_miss,lts__t_sectors_aperture_sysmem_lookup_miss,lts__t_sector_hit_rate,lts__t_sector_op_write_hit_rate"
+NCU_METRICS="sm__cycles_elapsed,l1tex__cycles_active,l1tex__t_sectors_lookup_hit,l1tex__t_sectors_lookup_miss,l1tex__t_sectors_pipe_lsu_mem_local_op_st,l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit,l1tex__t_sectors_pipe_lsu_mem_global_op_st,l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit,l1tex__t_requests_pipe_lsu_mem_global_op_ld,l1tex__t_requests_pipe_lsu_mem_global_op_st,l1tex__t_requests_pipe_lsu_mem_local_op_ld,l1tex__t_requests_pipe_lsu_mem_local_op_st,l1tex__m_xbar2l1tex_read_sectors,l1tex__m_l1tex2xbar_write_sectors,l1tex__m_xbar2l1tex_read_sectors_mem_lg_op_ld,l1tex__m_l1tex2xbar_write_sectors_mem_lg_op_st,lts__cycles_active,lts__t_sectors_lookup_hit,lts__t_sectors_lookup_miss,lts__t_sectors_op_write,lts__t_requests_op_write,lts__t_requests_op_read,lts__t_sectors_op_write_lookup_hit,lts__t_sectors_aperture_device_lookup_miss,lts__t_sectors_aperture_peer_lookup_miss,lts__t_sectors_aperture_sysmem_lookup_miss,lts__t_sector_hit_rate,lts__t_sector_op_write_hit_rate"
 
-EXPORT_ARGS="--csv --log-file ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv"
+# EXPORT_ARGS="--verbose --csv --log-file ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv --print-summary per-kernel --print-metric-instances details --print-details all --rename-kernels-export true --rename-kernels-path ${LOG_FILE_PATH}/${LOG_FILE_NAME}.kernels --print-kernel-base mangled"
+EXPORT_ARGS="--rename-kernels-export yes --rename-kernels-path ${LOG_FILE_PATH}/${LOG_FILE_NAME}.kernels --export $NCU_OUTPUT_FILE"
 
-$NCU $NCU_ARGS --metrics $NCU_METRICS $EXPORT_ARGS $PROGRAM $ARGS
-echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.csv for the Nsight Compute report"
+stdbuf -oL -eL $NCU $NCU_ARGS --metrics $NCU_METRICS $EXPORT_ARGS $PROGRAM $ARGS 2>&1 | tee $NCU_LOG_FILE
+echo "Check $NCU_OUTPUT_FILE for the Nsight Compute report"
 
 # Run NVBit
 echo "Running NVBit"
 NVBIT_LIB=$PROJECT_ROOT/backend/ncu-nvbit/ncu-nvbit.so
-NOBANNER=1 MANGLED_NAMES=0 CUDA_INJECTION64_PATH=$NVBIT_LIB $PROGRAM $ARGS 2>&1 > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit
+NOBANNER=1 MANGLED_NAMES=1 CUDA_INJECTION64_PATH=$NVBIT_LIB $PROGRAM $ARGS 2>&1 > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit
 echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit for the NVBit output"
