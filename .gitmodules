@@ -31,3 +31,6 @@
 [submodule "lib/nvbit_release"]
 	path = lib/nvbit_release
 	url = git@code.stanford.edu:tambe-lab/nvbit-1.7.git
+[submodule "yarch-25-gainsight"]
+	path = yarch-25-gainsight
+	url = git@code.stanford.edu:peli/yarch-25-gainsight.git
