@@ -40,6 +40,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import argparse
 import ncu_report
+import math
 
 # Constants for GPU architecture
 # Default values for Hopper GPU
@@ -51,6 +52,9 @@ SECTOR_SIZE = int(os.getenv('SECTOR_SIZE', 32))  # in bytes
 L1_SECTOR_COUNT = L1_CACHE_SIZE / SECTOR_SIZE
 L2_SECTOR_COUNT = L2_CACHE_SIZE / SECTOR_SIZE
 CYCLE_TIME = 1e9 / (GPU_FREQ * 1e6)  # in nanoseconds
+
+# From Giterman et al. (2020)
+RETENTION_TIME = 77000  # in nanoseconds
 
 def parse_arguments():
     r"""
@@ -182,8 +186,10 @@ def compute_kernel_metrics(kernel_id, kernel_action, unique_sector_counts):
     if l1_store_hit + l1_fetch == 0:
         print(f"\tWarning: Kernel {kernel_id} has no L1 store hits or fetches.")
         l1_lifetime = 0
+        l1_refreshes = 0
     else:
         l1_lifetime = l1_access_time * l1_sector_count / (l1_store_hit + l1_fetch)
+        l1_refreshes = math.floor(l1_lifetime / RETENTION_TIME)
     print(f"\tL1 lifetime: {l1_lifetime:.2f} ns")
     
     # Get L2 cache metrics
@@ -216,8 +222,10 @@ def compute_kernel_metrics(kernel_id, kernel_action, unique_sector_counts):
     if l2_write_hit + l2_fetch == 0:
         print(f"\tWarning: Kernel {kernel_id} has no L2 write hits or fetches.")
         l2_lifetime = 0
+        l2_refreshes = 0
     else:   
         l2_lifetime = l2_access_time * l2_sector_count / (l2_write_hit + l2_fetch)
+        l2_refreshes = math.floor(l2_lifetime / RETENTION_TIME)
     print(f"\tL2 lifetime: {l2_lifetime:.2f} ns")
     print()
     
@@ -226,14 +234,18 @@ def compute_kernel_metrics(kernel_id, kernel_action, unique_sector_counts):
         "Kernel ID": kernel_id,
         "Function Name": function_name,
         "Kernel Execution Time": kernel_execution_time,
-        "L1 Access Time": l1_access_time / 1e3,  # convert to microseconds
+        "L1 Active Time": l1_access_time / 1e3,  # convert to microseconds
         "L1 Read Frequency": l1_read_freq * 1e3,  # convert to MHz
         "L1 Write Frequency": l1_write_freq * 1e3,  # convert to MHz
         "L1 Lifetime": l1_lifetime / 1e3,  # convert to microseconds
-        "L2 Access Time": l2_access_time / 1e3,  # convert to microseconds
+        "L1 Refreshes": l1_refreshes,
+        "L1 Utilization": l1_sector_count / L1_SECTOR_COUNT,
+        "L2 Active Time": l2_access_time / 1e3,  # convert to microseconds
         "L2 Read Frequency": l2_read_freq * 1e3,  # convert to MHz
         "L2 Write Frequency": l2_write_freq * 1e3,  # convert to MHz
-        "L2 Lifetime": l2_lifetime / 1e3  # convert to microseconds
+        "L2 Lifetime": l2_lifetime / 1e3,  # convert to microseconds
+        "L2 Refreshes": l2_refreshes,
+        "L2 Utilization": l2_sector_count / L2_SECTOR_COUNT
     }])
 
 
@@ -244,15 +256,26 @@ def plot_l1_metrics(results, basename):
     :param pandas.DataFrame results: DataFrame of computed per-kernel metrics.
     :param str basename: Output filename prefix.
     """
-    fig, ax = plt.subplots(2, 2, figsize=(15, 10))
-    sns.barplot(x="L1 Access Time", y="Kernel ID", data=results, ax=ax[0, 0], orient='h')
-    ax[0, 0].set_title("L1 Access Time (μs)")
-    sns.barplot(x="L1 Read Frequency", y="Kernel ID", data=results, ax=ax[0, 1], orient='h')
-    ax[0, 1].set_title("L1 Read Frequency (MHz)")
-    sns.barplot(x="L1 Write Frequency", y="Kernel ID", data=results, ax=ax[1, 0], orient='h')
-    ax[1, 0].set_title("L1 Write Frequency (MHz)")
-    sns.barplot(x="L1 Lifetime", y="Kernel ID", data=results, ax=ax[1, 1], orient='h')
-    ax[1, 1].set_title("L1 Lifetime (μs)")
+    fig, ax = plt.subplots(3, 2, figsize=(16, 9))
+    
+    sns.barplot(x="Kernel ID", y="L1 Active Time", data=results, ax=ax[0, 0])
+    ax[0, 0].set_title("L1 Active Time (μs)")
+    
+    sns.barplot(x="Kernel ID", y="L1 Utilization", data=results, ax=ax[0, 1])
+    ax[0, 1].set_title("L1 Utilization")
+    
+    sns.barplot(x="Kernel ID", y="L1 Read Frequency", data=results, ax=ax[1, 0])
+    ax[1, 0].set_title("L1 Read Frequency (MHz)")
+    
+    sns.barplot(x="Kernel ID", y="L1 Write Frequency", data=results, ax=ax[1, 1])
+    ax[1, 1].set_title("L1 Write Frequency (MHz)")
+    
+    sns.barplot(x="Kernel ID", y="L1 Lifetime", data=results, ax=ax[2, 0])
+    ax[2, 0].set_title("L1 Lifetime (μs)")
+    
+    sns.barplot(x="Kernel ID", y="L1 Refreshes", data=results, ax=ax[2, 1])
+    ax[2, 1].set_title("L1 Refreshes for 77 μs retention time")
+    
     plt.tight_layout()
     plt.savefig(basename + "_l1_metrics.png")
     plt.clf()
@@ -265,15 +288,26 @@ def plot_l2_metrics(results, basename):
     :param pandas.DataFrame results: DataFrame of computed per-kernel metrics.
     :param str basename: Output filename prefix.
     """
-    fig, ax = plt.subplots(2, 2, figsize=(15, 10))
-    sns.barplot(x="L2 Access Time", y="Kernel ID", data=results, ax=ax[0, 0], orient='h')
-    ax[0, 0].set_title("L2 Access Time (μs)")
-    sns.barplot(x="L2 Read Frequency", y="Kernel ID", data=results, ax=ax[0, 1], orient='h')
-    ax[0, 1].set_title("L2 Read Frequency (MHz)")
-    sns.barplot(x="L2 Write Frequency", y="Kernel ID", data=results, ax=ax[1, 0], orient='h')
-    ax[1, 0].set_title("L2 Write Frequency (MHz)")
-    sns.barplot(x="L2 Lifetime", y="Kernel ID", data=results, ax=ax[1, 1], orient='h')
-    ax[1, 1].set_title("L2 Lifetime (μs)")
+    fig, ax = plt.subplots(3, 2, figsize=(16, 9))
+    
+    sns.barplot(x="Kernel ID", y="L2 Active Time", data=results, ax=ax[0, 0])
+    ax[0, 0].set_title("L2 Active Time (μs)")
+    
+    sns.barplot(x="Kernel ID", y="L2 Utilization", data=results, ax=ax[0, 1])
+    ax[0, 1].set_title("L2 Utilization")
+    
+    sns.barplot(x="Kernel ID", y="L2 Read Frequency", data=results, ax=ax[1, 0])
+    ax[1, 0].set_title("L2 Read Frequency (MHz)")
+    
+    sns.barplot(x="Kernel ID", y="L2 Write Frequency", data=results, ax=ax[1, 1])
+    ax[1, 1].set_title("L2 Write Frequency (MHz)")
+    
+    sns.barplot(x="Kernel ID", y="L2 Lifetime", data=results, ax=ax[2, 0])
+    ax[2, 0].set_title("L2 Lifetime (μs)")
+    
+    sns.barplot(x="Kernel ID", y="L2 Refreshes", data=results, ax=ax[2, 1])
+    ax[2, 1].set_title("L2 Refreshes for 77 μs retention time")
+    
     plt.tight_layout()
     plt.savefig(basename + "_l2_metrics.png")
     plt.clf()
@@ -323,7 +357,7 @@ if __name__ == "__main__":
     print(f"Loaded {len(nvbit_results)} kernels from {nvbit_input_file}")
     
     # Initialize results DataFrame
-    results = pd.DataFrame(columns=["Kernel ID", "Kernel Execution Time", "L1 Access Time", "L1 Read Frequency", "L1 Write Frequency", "L1 Lifetime", "L2 Access Time", "L2 Read Frequency", "L2 Write Frequency", "L2 Lifetime"])
+    results = pd.DataFrame(columns=["Kernel ID", "Kernel Execution Time", "L1 Active Time", "L1 Read Frequency", "L1 Write Frequency", "L1 Lifetime", "L2 Active Time", "L2 Read Frequency", "L2 Write Frequency", "L2 Lifetime"])
 
     # Compute metrics for each kernel
     for kernel_id in range(len(ncu_range)):

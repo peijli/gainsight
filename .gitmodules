@@ -34,3 +34,6 @@
 [submodule "yarch-25-gainsight"]
 	path = yarch-25-gainsight
 	url = git@code.stanford.edu:peli/yarch-25-gainsight.git
+[submodule "backend/timeloop"]
+	path = backend/timeloop
+	url = https://github.com/NVlabs/timeloop.git
