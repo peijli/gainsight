@@ -4,6 +4,12 @@ Place for simulator and instrumentation backends. Should include AccelSim/GPGPU-
 
 > GPGPU-Sim version 4.2.0 (build gpgpu-sim_git-commit-667834cf-modified_21.0) configured with AccelWattch.
 
+## Running the NVIDIA backend
+
+1. Run `source setup.sh` to set up the environment from the project root.
+2. Run `backend/ncu-nvbit/launch_ncu.sh [application]` to run the application with instrumentation.
+3. If you are using Python in an Anaconda environment, you can run `backend/ncu-nvbit/launch_ncu.sh $CONDA_PREFIX/bin/python3 [application]` to run the application with the correct Python interpreter.
+
 ## Using NVBit
 
 ```bash

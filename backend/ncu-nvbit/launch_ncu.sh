@@ -20,10 +20,10 @@ ARGS=$@
 # Echo the program and arguments
 echo "Running program: $PROGRAM with arguments: $ARGS"
 
-if [ ! -f $PROGRAM ]; then
-    echo "Program $PROGRAM not found"
-    exit 1
-fi
+# if [ ! -f $PROGRAM ]; then
+#     echo "Program $PROGRAM not found"
+#     exit 1
+# fi
 
 NCU=$CUDA_INSTALL_PATH/bin/ncu
 
@@ -49,5 +49,10 @@ echo "Check $NCU_OUTPUT_FILE for the Nsight Compute report"
 # Run NVBit
 echo "Running NVBit"
 NVBIT_LIB=$PROJECT_ROOT/backend/ncu-nvbit/ncu-nvbit.so
+# compile nvbit if not already compiled
+if [ ! -f $NVBIT_LIB ]; then
+    echo "Compiling NVBit"
+    make -C $PROJECT_ROOT/backend/ncu-nvbit
+fi
 NOBANNER=1 MANGLED_NAMES=1 CUDA_INJECTION64_PATH=$NVBIT_LIB $PROGRAM $ARGS 2>&1 > ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit
 echo "Check ${LOG_FILE_PATH}/${LOG_FILE_NAME}.nvbit for the NVBit output"

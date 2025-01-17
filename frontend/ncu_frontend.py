@@ -256,25 +256,27 @@ def plot_l1_metrics(results, basename):
     :param pandas.DataFrame results: DataFrame of computed per-kernel metrics.
     :param str basename: Output filename prefix.
     """
-    fig, ax = plt.subplots(3, 2, figsize=(16, 9))
+    fig, ax = plt.subplots(1, 3, figsize=(20, 9))
     
-    sns.barplot(x="Kernel ID", y="L1 Active Time", data=results, ax=ax[0, 0])
-    ax[0, 0].set_title("L1 Active Time (μs)")
+    # sns.barplot(y="Kernel ID", x="L1 Active Time", data=results, ax=ax[0, 0], orient='h')
+    # ax[0, 0].set_title("L1 Active Time (μs)")
     
-    sns.barplot(x="Kernel ID", y="L1 Utilization", data=results, ax=ax[0, 1])
-    ax[0, 1].set_title("L1 Utilization")
+    sns.barplot(y="Kernel ID", x="L1 Utilization", data=results, ax=ax[0], orient='h')
+    ax[0].set_title("L1 Utilization")
     
-    sns.barplot(x="Kernel ID", y="L1 Read Frequency", data=results, ax=ax[1, 0])
-    ax[1, 0].set_title("L1 Read Frequency (MHz)")
+    # sns.barplot(y="Kernel ID", x="L1 Read Frequency", data=results, ax=ax[1, 0], orient='h', color='b')
+    # ax[1, 0].set_title("L1 Read Frequency (MHz)")
+    # ax[1, 0].set_xlabel("L1 Read Frequency (MHz)", color='b')
     
-    sns.barplot(x="Kernel ID", y="L1 Write Frequency", data=results, ax=ax[1, 1])
-    ax[1, 1].set_title("L1 Write Frequency (MHz)")
+    # sns.barplot(y="Kernel ID", x="L1 Write Frequency", data=results, ax=ax[1, 1], orient='h', color='r')
+    # ax[1, 1].set_title("L1 Write Frequency (MHz)")
+    # ax[1, 1].set_xlabel("L1 Write Frequency (MHz)", color='r')
     
-    sns.barplot(x="Kernel ID", y="L1 Lifetime", data=results, ax=ax[2, 0])
-    ax[2, 0].set_title("L1 Lifetime (μs)")
+    sns.barplot(y="Kernel ID", x="L1 Lifetime", data=results, ax=ax[1], orient='h')
+    ax[1].set_title("L1 Lifetime (μs)")
     
-    sns.barplot(x="Kernel ID", y="L1 Refreshes", data=results, ax=ax[2, 1])
-    ax[2, 1].set_title("L1 Refreshes for 77 μs retention time")
+    sns.barplot(y="Kernel ID", x="L1 Refreshes", data=results, ax=ax[2], orient='h')
+    ax[2].set_title("L1 Refreshes for 77 μs retention time")
     
     plt.tight_layout()
     plt.savefig(basename + "_l1_metrics.png")
@@ -288,25 +290,38 @@ def plot_l2_metrics(results, basename):
     :param pandas.DataFrame results: DataFrame of computed per-kernel metrics.
     :param str basename: Output filename prefix.
     """
-    fig, ax = plt.subplots(3, 2, figsize=(16, 9))
+    font_size = 25
+    fig, ax = plt.subplots(2, 1, figsize=(16, 8))
     
-    sns.barplot(x="Kernel ID", y="L2 Active Time", data=results, ax=ax[0, 0])
-    ax[0, 0].set_title("L2 Active Time (μs)")
+    # sns.barplot(y="Kernel ID", x="L2 Active Time", data=results, ax=ax[0, 0], orient='h')
+    # ax[0, 0].set_title("L2 Active Time (μs)")
+    sns.set(font_scale=2.2)
+    sns.barplot(x="Kernel ID", y="L2 Utilization", data=results, ax=ax[0])
+    ax[0].set_title("L2 Utilization")
+    ax[0].tick_params(axis='x', labelsize=font_size)
+    ax[0].tick_params(axis='y', labelsize=font_size)
+    # change the x-axis label to be more readable
+    ax[0].set_xlabel("Kernel ID", fontsize=font_size)
+    ax[0].set_ylabel("Utilization", fontsize=font_size)
     
-    sns.barplot(x="Kernel ID", y="L2 Utilization", data=results, ax=ax[0, 1])
-    ax[0, 1].set_title("L2 Utilization")
+    # sns.barplot(y="Kernel ID", x="L2 Read Frequency", data=results, ax=ax[1, 0], orient='h')
+    # ax[1, 0].set_title("L2 Read Frequency (MHz)")
     
-    sns.barplot(x="Kernel ID", y="L2 Read Frequency", data=results, ax=ax[1, 0])
-    ax[1, 0].set_title("L2 Read Frequency (MHz)")
+    # sns.barplot(y="Kernel ID", x="L2 Write Frequency", data=results, ax=ax[1, 1], orient='h')
+    # ax[1, 1].set_title("L2 Write Frequency (MHz)")
     
-    sns.barplot(x="Kernel ID", y="L2 Write Frequency", data=results, ax=ax[1, 1])
-    ax[1, 1].set_title("L2 Write Frequency (MHz)")
+    sns.barplot(x="Kernel ID", y="L2 Lifetime", data=results, ax=ax[1])
+    ax[1].set_title("L2 Lifetime (μs)")
+    # Add horizontal line for 77 μs retention time with label
+    ax[1].axhline(y=77, color='r', linestyle='--', label='77 μs retention time')
+    ax[1].legend()
+    plt.xticks(fontsize=font_size)
+    plt.yticks(fontsize=font_size)
+    ax[1].set_xlabel("Kernel ID", fontsize=font_size)
+    ax[1].set_ylabel("Lifetime (μs)", fontsize=font_size)
     
-    sns.barplot(x="Kernel ID", y="L2 Lifetime", data=results, ax=ax[2, 0])
-    ax[2, 0].set_title("L2 Lifetime (μs)")
-    
-    sns.barplot(x="Kernel ID", y="L2 Refreshes", data=results, ax=ax[2, 1])
-    ax[2, 1].set_title("L2 Refreshes for 77 μs retention time")
+    # sns.barplot(x="Kernel ID", y="L2 Refreshes", data=results, ax=ax[2], orient='h')
+    # ax[2].set_title("L2 Refreshes for 77 μs retention time")
     
     plt.tight_layout()
     plt.savefig(basename + "_l2_metrics.png")
