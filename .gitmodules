@@ -37,3 +37,6 @@
 [submodule "backend/timeloop"]
 	path = backend/timeloop
 	url = https://github.com/NVlabs/timeloop.git
+[submodule "workloads/online-softmax"]
+	path = workloads/online-softmax
+	url = https://github.com/NVIDIA/online-softmax.git
