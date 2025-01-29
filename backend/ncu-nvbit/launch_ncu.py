@@ -1,4 +1,6 @@
 #! /usr/bin/env python3
+# -*- coding: utf-8 -*-
+
 """
  Copyright 2025 Peijing Li and Stanford University
 
@@ -21,8 +23,16 @@ This script profiles a specified program using NVIDIA Nsight Compute CLI or NVBi
 It allows the user to run Nsight Compute or NVBit on a given program with specified arguments,
 and generates log files containing the profiling results.
 
+TODO: Implement Nsight Systems support.
+
 Usage:
     python launch_ncu.py [--ncu] [--nvbit] <program> <args>
+
+Pre-requisites:
+    - The program must exist and be executable.
+    - The PROJECT_ROOT and CUDA_INSTALL_PATH environment variables must be set to the project root directory and the CUDA installation path, respectively.
+    - The Nsight Compute CLI must be installed and available.
+    - The NVBit library must be compiled and available in the backend/ncu-nvbit directory.
 
 Arguments:
     --ncu: Run Nsight Compute (default: True)
@@ -35,71 +45,32 @@ Example:
 """
 
 import argparse
+import json
 import os
 import sys
 import subprocess
 from datetime import datetime
 
-# Arguments for Nsight Compute CLI
-ncu_args = [
-    '--config-file', 'off',
-    '--force-overwrite',
-    '--clock-control', 'none',
-    '--graph-profiling', 'graph',
-    '--rename-kernels', 'off'
-]
 
-# Metrics to collect for memory profiling
-memory_metrics = [
-    "sm__cycles_elapsed",
-    "l1tex__cycles_active",
-    "l1tex__t_sectors_lookup_hit",
-    "l1tex__t_sectors_lookup_miss",
-    "l1tex__t_sectors_pipe_lsu_mem_local_op_st",
-    "l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit",
-    "l1tex__t_sectors_pipe_lsu_mem_global_op_st",
-    "l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit",
-    "l1tex__t_requests_pipe_lsu_mem_global_op_ld",
-    "l1tex__t_requests_pipe_lsu_mem_global_op_st",
-    "l1tex__t_requests_pipe_lsu_mem_local_op_ld",
-    "l1tex__t_requests_pipe_lsu_mem_local_op_st",
-    "l1tex__m_xbar2l1tex_read_sectors",
-    "l1tex__m_l1tex2xbar_write_sectors",
-    "l1tex__m_xbar2l1tex_read_sectors_mem_lg_op_ld",
-    "l1tex__m_l1tex2xbar_write_sectors_mem_lg_op_st",
-    "lts__cycles_active",
-    "lts__t_sectors_lookup_hit",
-    "lts__t_sectors_lookup_miss",
-    "lts__t_sectors_op_write",
-    "lts__t_requests_op_write",
-    "lts__t_requests_op_read",
-    "lts__t_sectors_op_write_lookup_hit",
-    "lts__t_sectors_aperture_device_lookup_miss",
-    "lts__t_sectors_aperture_peer_lookup_miss",
-    "lts__t_sectors_aperture_sysmem_lookup_miss",
-    "lts__t_sector_hit_rate",
-    "lts__t_sector_op_write_hit_rate"
-]
+def get_metrics():
+    """
+    Get the metrics to collect for Nsight Compute profiling.
+    The metrics are read from the 'metrics_list.json' file in the same directory as this script.
 
-# Metrics adopted from the Principal Kernel Analysis paper
-pka_metrics = [
-    "l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum",  # Coalesced global loads
-    "l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum",  # Coalesced global stores
-    "l1tex__t_sectors_pipe_lsu_mem_local_op_ld.sum",  # Coalesced local loads
-    "smsp__inst_executed_op_global_ld.sum",  # Thread global loads
-    "smsp__inst_executed_op_global_st.sum",  # Thread global stores
-    "smsp__inst_executed_op_local_ld.sum",  # Thread local loads
-    "smsp__inst_executed_op_shared_ld.sum",  # Thread shared loads
-    "smsp__inst_executed_op_shared_st.sum",  # Thread shared stores
-    "smsp__sass_inst_executed_op_global_atom.sum",  # Thread global atomics
-    "smsp__inst_executed.sum",  # number of Instructions
-    "smsp__thread_inst_executed_per_inst_executed.ratio",  # Divergence efficiency
-    "launch_grid_size"  # number of thread blocks
-]
-
-# Metrics to collect: merge unique items in memory_metrics and pka_metrics
-# and convert the list to a comma-separated string
-ncu_metrics = ','.join(list(set(memory_metrics + pka_metrics)))
+    Returns:
+        str: A comma-separated string of the metrics to collect.
+    """
+    # TODO: make this configurable
+    metrics_path = os.path.join(os.path.dirname(__file__), "metrics_list.json")
+    metrics = {}
+    with open(metrics_path, 'r') as metrics_file:
+        metrics = json.load(metrics_file)
+    metrics_str = ""
+    for key, value in metrics.items():
+        metrics_str += ",".join(value) + ","
+    if metrics_str == "":
+        raise ValueError("Error: No metrics found in the metrics_list.json file")
+    return metrics_str[:-1]
 
 
 def parse_args():
@@ -122,11 +93,8 @@ def parse_args():
     parser.add_argument('args', nargs=argparse.REMAINDER, help='Arguments to the program')
     parser.add_argument('--ncu', action='store_true', help='Run Nsight Compute', default=False)
     parser.add_argument('--nvbit', action='store_true', help='Run NVBit', default=False)
-    parser.add_argument('--dry-run', action='store_true', help='Print the command without running it')
+    parser.add_argument('--dry-run', action='store_true', help='Print the command without running it', default=False)
     args = parser.parse_args()
-    # Check if the program exists
-    if not os.path.isfile(args.program):
-        raise FileNotFoundError(f"Error: {args.program} does not exist")
     # Return usage information if neither Nsight Compute nor NVBit is specified
     if not args.ncu and not args.nvbit:
         parser.print_help()
@@ -222,8 +190,17 @@ def run_ncu(program, args, log_config, dry_run=True):
         '--export', ncu_output_file
     ]
     
+    # Arguments for Nsight Compute CLI
+    ncu_args = [
+        '--config-file', 'off',
+        '--force-overwrite',
+        '--clock-control', 'none',
+        '--rename-kernels', 'off',
+        '--replay-mode', 'kernel',
+    ]
+    
     # Construct the Nsight Compute command
-    cmd = [ncu] + ncu_args + ['--metrics', ncu_metrics] + export_args + [program] + args
+    cmd = [ncu] + ncu_args + ['--metrics', get_metrics()] + export_args + [program] + args
     print(f"Running Nsight Compute with the following command: {' '.join(cmd)}")
     
     if not dry_run:

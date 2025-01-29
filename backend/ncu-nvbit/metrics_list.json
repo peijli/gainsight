@@ -1,0 +1,40 @@
+{
+    "memory_metrics": [
+        "sm__cycles_elapsed.avg",
+        "l1tex__cycles_active.avg",
+        "l1tex__t_sectors_pipe_lsu_mem_local_op_st.avg",
+        "l1tex__t_sectors_pipe_lsu_mem_local_op_st_lookup_hit.avg",
+        "l1tex__t_sectors_pipe_lsu_mem_global_op_st.avg",
+        "l1tex__t_sectors_pipe_lsu_mem_global_op_st_lookup_hit.avg",
+        "l1tex__t_requests_pipe_lsu_mem_global_op_ld.avg",
+        "l1tex__t_requests_pipe_lsu_mem_global_op_st.avg",
+        "l1tex__t_requests_pipe_lsu_mem_local_op_ld.avg",
+        "l1tex__t_requests_pipe_lsu_mem_local_op_st.avg",
+        "l1tex__m_xbar2l1tex_read_sectors.avg",
+        "l1tex__m_l1tex2xbar_write_sectors.avg",
+        "l1tex__m_xbar2l1tex_read_sectors_mem_lg_op_ld.avg",
+        "l1tex__m_l1tex2xbar_write_sectors_mem_lg_op_st.avg",
+        "lts__cycles_active.avg",
+        "lts__t_sectors_op_write.sum",
+        "lts__t_requests_op_write.sum",
+        "lts__t_requests_op_read.sum",
+        "lts__t_sectors_op_write_lookup_hit.sum",
+        "lts__t_sectors_aperture_device_lookup_miss.sum",
+        "lts__t_sectors_aperture_peer_lookup_miss.sum",
+        "lts__t_sectors_aperture_sysmem_lookup_miss.sum"
+    ],
+    "pka_metrics": [
+        "l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum",
+        "l1tex__t_sectors_pipe_lsu_mem_global_op_st.sum",
+        "l1tex__t_sectors_pipe_lsu_mem_local_op_ld.sum",
+        "smsp__inst_executed_op_global_ld.sum",
+        "smsp__inst_executed_op_global_st.sum",
+        "smsp__inst_executed_op_local_ld.sum",
+        "smsp__inst_executed_op_shared_ld.sum",
+        "smsp__inst_executed_op_shared_st.sum",
+        "smsp__sass_inst_executed_op_global_atom.sum",
+        "smsp__inst_executed.sum",
+        "smsp__thread_inst_executed_per_inst_executed.ratio",
+        "launch__grid_size"
+    ]
+}
