@@ -22,11 +22,6 @@ fi
 
 PROGRAM=$1
 
-if [ ! -f $PROGRAM ]; then
-    echo "Program $PROGRAM not found"
-    exit 1
-fi
-
 # Read GPU architecture from command line, if not provided, use "SM89_RTX4090"
 export SIM_ARCH=${2:-"SM89_RTX4090"}
 
@@ -45,8 +40,13 @@ BASENAME=$(basename $PROGRAM)
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M-%S")
 LOG_FILE_NAME="${BASENAME}_${TIMESTAMP}"
 LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
-PWD=$(pwd)
 mkdir -p $LOG_FILE_PATH
+
+# print variables
+echo "BASENAME: $BASENAME"
+echo "TIMESTAMP: $TIMESTAMP"
+echo "LOG_FILE_NAME: $LOG_FILE_NAME"
+echo "LOG_FILE_PATH: $LOG_FILE_PATH"
 
 # Run the Accel-Sim process with default configuration
 stdbuf -oL $ACCELSIM_ROOT/bin/release/accel-sim.out \

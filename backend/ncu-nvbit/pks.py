@@ -60,8 +60,13 @@ def read_ncu_report(report_path: str, metrics: List[str]):
     # Iterate over the metrics and add them to the data dictionary
     for metric in metrics:
         data[metric] = [action[metric].value() for action in ncu_range]
-    # Return the data as a DataFrame    
-    return pd.DataFrame(data)
+    # Create a pandas dataframe from the data dictionary
+    df = pd.DataFrame(data)
+    # Print the number of rows and columns in the dataframe
+    print(f"Dataframe shape: {df.shape}")
+    # Print the first few rows and columns of the dataframe
+    print(df.iloc[:5, :5])
+    return df
 
 
 def pca(data: pd.DataFrame, metrics: List[str] = [], var_threshold: float = 0.95):
@@ -119,7 +124,7 @@ def kmeans_scan(data: pd.DataFrame, lower_bound: int = 2, upper_bound: int = 20)
     kmeans_labels = []
     for i in range(lower_bound, upper_bound+1):
         label, center, score = kmeans(data, i)
-        print(f"Number of clusters: {i}, Silhouette score: {score}")
+        print(f"Number of clusters: {i}, Davis-Bouldin score: {score}")
         scores.append(score)
         centers.append(center)
         kmeans_labels.append(label)
@@ -155,11 +160,12 @@ def select_centroid(data, labels, clusters, centers):
 if __name__ == "__main__":
     # Load the metrics
     metrics = load_metrics()
-    # Read the NCU report
-    ncu_input_file = "/home/peli/mem_profiler/logs/python3/python3_2025-01-28_16-33-23.ncu-rep"
+    # Read the NCU report from command line argument
+    ncu_input_file = "/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep"
     ncu_data = read_ncu_report(ncu_input_file, metrics)
     # Perform PCA
     new_df, _ = pca(ncu_data, metrics)
+    print(f"PCA shape: {new_df.shape}")
     print(new_df.head())
     # Perform K-means clustering
     clusters, labels, centers = kmeans_scan(new_df)

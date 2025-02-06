@@ -31,7 +31,6 @@ ARGS=$@
 
 BASENAME=$(basename $PROGRAM)
 LOG_FILE_PATH="$PROJECT_ROOT/logs/${BASENAME}"
-PWD=$(pwd)
 mkdir -p $LOG_FILE_PATH
 
 # remove the old traces
@@ -39,7 +38,7 @@ rm -rf $LOG_FILE_PATH/traces
 mkdir -p $LOG_FILE_PATH/traces
 
 TRACER=$ACCELSIM_ROOT/../util/tracer_nvbit/tracer_tool
-env -C $LOG_FILE_PATH LD_PRELOAD=$TRACER/tracer_tool.so $PWD/$PROGRAM $ARGS
+env -C $LOG_FILE_PATH CUDA_INJECTION64_PATH=$TRACER/tracer_tool.so $PROGRAM $ARGS
 
 # Process the traces
 $TRACER/traces-processing/post-traces-processing $LOG_FILE_PATH/traces/kernelslist
