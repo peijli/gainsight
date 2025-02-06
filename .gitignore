@@ -1,4 +1,4 @@
-workloads/data
+workloads/
 .conda/
 .vscode/
 .idea/
