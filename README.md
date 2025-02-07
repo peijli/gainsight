@@ -90,6 +90,9 @@ limitations under the License.
 
 ## Docker file command list
 
+This tool is best run with Docker and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html). To build the Docker image, run the following commands:
+
 ```bash
 docker build --ssh default=$HOME/.ssh/id_ed25519 Dockerfile
+docker run -it --rm --runtime=nvidia --gpus all nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu20.04
 ```
