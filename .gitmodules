@@ -10,3 +10,6 @@
 [submodule "workloads/accel-sim-benchmarks"]
 	path = workloads/accel-sim-benchmarks
 	url = git@code.stanford.edu:tambe-lab/accel-sim-benchmarks.git
+[submodule "workloads/pytorch-examples"]
+	path = workloads/pytorch-examples
+	url = git@code.stanford.edu:tambe-lab/pytorch-examples.git
