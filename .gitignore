@@ -1,4 +1,9 @@
-workloads/
+workloads/cs-149-hw3
+workloads/cuda-samples
+workloads/data
+workloads/DeepBench
+workloads/long-range-arena
+workloads/online-softmax
 .conda/
 .vscode/
 .idea/
