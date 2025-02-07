@@ -7,3 +7,6 @@
 [submodule "lib/nvbit_release"]
 	path = lib/nvbit_release
 	url = git@code.stanford.edu:tambe-lab/nvbit-1.7.git
+[submodule "workloads/accel-sim-benchmarks"]
+	path = workloads/accel-sim-benchmarks
+	url = git@code.stanford.edu:tambe-lab/accel-sim-benchmarks.git
