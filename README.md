@@ -87,3 +87,9 @@ limitations under the License.
 
 - [x] Modify the `setup.sh` script and `deactivate.sh` script to work with the new paths
 - [x] Modify the runtime scripts in the backend to ensure minimal data movement -- maybe write a new Python script to handle this
+
+## Docker file command list
+
+```bash
+docker build --ssh default=$HOME/.ssh/id_ed25519 Dockerfile
+```
