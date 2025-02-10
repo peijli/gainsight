@@ -7,4 +7,13 @@ scikit-learn
 scipy
 numpy
 matplotlib
+seaborn
 pandas
+gym
+lmdb
+portalocker
+pygame
+requests
+six
+spacy
+tqdm
