@@ -22,6 +22,7 @@
 # Pull base image and set shell
 FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu20.04 AS gainsight
 SHELL ["/bin/bash", "-c"]
+RUN ln -snf /bin/bash /bin/sh
 
 # Install essential packages and update repositories
 RUN apt-get update
@@ -71,7 +72,17 @@ RUN make all -i -j -C ./src
 RUN make data -C ./src
 
 # Stage 3: Build Accel-Sim
-# FROM gainsight_wkld AS gainsight_accel_sim
+# FROM gainsight AS gainsight_accel_sim
+# SHELL ["/bin/bash", "-c"]
+# Set environment variables
+# ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64/stubs/:$LD_LIBRARY_PATH
+# ENV CUDA_INSTALL_PATH=/usr/local/cuda-11.8
+# ENV PTXAS_CUDA_INSTALL_PATH=/usr/local/cuda-11.8
+# ENV CUDNN_PATH=/usr/include
+# ENV PROJECT_ROOT=/gainsight
+# ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
+# ENV PYTHONPATH=/opt/nvidia/nsight-compute/2022.3.0/extras/python:${PYTHONPATH}
+# ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
 
 # Make Accel-Sim Tracer
 WORKDIR /gainsight/backend/accel-sim/util/tracer_nvbit
@@ -83,7 +94,18 @@ RUN make -j
 # Make Accel-Sim
 WORKDIR /gainsight/backend/accel-sim
 RUN source ./gpu-simulator/setup_environment.sh
-RUN make -j -C ./gpu-simulator
+# ENV ACCELSIM_SETUP_ENVIRONMENT_WAS_RUN=1
+# ENV GPGPUSIM_SETUP_ENVIRONMENT_WAS_RUN=1
+
+# ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
+# ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
+# ENV ACCELSIM_CONFIG=release
+# ENV PYTHONPATH=$ACCELSIM_ROOT/build/$ACCELSIM_CONFIG:$PYTHONPATH
+# RUN mkdir -p $ACCELSIM_ROOT/extern
+# RUN rm -rf $ACCELSIM_ROOT/extern/pybind11
+# RUN git clone --depth 1 -b master https://github.com/pybind/pybind11.git $ACCELSIM_ROOT/extern/pybind11
+# RUN source ./gpu-simulator/gpgpu-sim/setup_environment $ACCELSIM_CONFIG
+RUN make -j -C ./gpu-simulator/
 
 # Update repositories
 # WORKDIR /gainsight

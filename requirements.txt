@@ -15,5 +15,3 @@ portalocker
 pygame
 requests
 six
-spacy
-tqdm
