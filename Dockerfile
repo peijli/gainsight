@@ -54,9 +54,15 @@ ENV CUDA_INSTALL_PATH=/usr/local/cuda-11.8
 ENV PTXAS_CUDA_INSTALL_PATH=/usr/local/cuda-11.8
 ENV CUDNN_PATH=/usr/include
 ENV PROJECT_ROOT=/gainsight
-ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 ENV PYTHONPATH=/opt/nvidia/nsight-compute/2022.3.0/extras/python:${PYTHONPATH}
 ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
+
+# Set symbolic links
+RUN rm -rf gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
+RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
 
 # Install Python requirements
 WORKDIR /gainsight
@@ -66,6 +72,9 @@ RUN python3 -c "import ncu_report"
 
 # Stage 2: Build GPGPU-Sim workloads
 FROM gainsight AS gainsight_accel_sim
+ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
+ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
+ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 WORKDIR /gainsight/workloads/accel-sim-benchmarks
 RUN source ./src/setup_environment
 RUN make all -i -j -C ./src
@@ -76,25 +85,13 @@ RUN make data -C ./src
 # Make Accel-Sim Tracer
 WORKDIR /gainsight/backend/accel-sim/util/tracer_nvbit
 ENV BASH_ROOT=/gainsight/backend/accel-sim/util/tracer_nvbit
-RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
 RUN make -j
-# TODO: configure additional environment variables related to tracer_nvbit
+ENV TRACER_PATH=/gainsight/backend/accel-sim/util/tracer_nvbit
+ENV TRACER_TOOLS=/gainsight/backend/accel-sim/util/tracer_nvbit/tracer_tool
+ENV TRACER_LIB=/gainsight/backend/accel-sim/util/tracer_nvbit/tracer_tool/tracer_tool.so
+ENV TRACER_POST_PROCESS=/gainsight/backend/accel-sim/util/tracer_nvbit/tracer_tool/traces-processing/post-traces-processing
 
 # Make Accel-Sim
 WORKDIR /gainsight/backend/accel-sim
-RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11`
-RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
-RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
 RUN source ./gpu-simulator/setup_environment.sh
-# ENV ACCELSIM_SETUP_ENVIRONMENT_WAS_RUN=1
-# ENV GPGPUSIM_SETUP_ENVIRONMENT_WAS_RUN=1
-
-# ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
-# ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
-# ENV ACCELSIM_CONFIG=release
-# ENV PYTHONPATH=$ACCELSIM_ROOT/build/$ACCELSIM_CONFIG:$PYTHONPATH
-# RUN mkdir -p $ACCELSIM_ROOT/extern
-# RUN rm -rf $ACCELSIM_ROOT/extern/pybind11
-# RUN git clone --depth 1 -b master https://github.com/pybind/pybind11.git $ACCELSIM_ROOT/extern/pybind11
-# RUN source ./gpu-simulator/gpgpu-sim/setup_environment $ACCELSIM_CONFIG
-RUN make -j -C ./gpu-simulator/
+RUN make -j -C ./gpu-simulator

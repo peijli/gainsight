@@ -63,7 +63,7 @@ echo ""
 # source accel-sim-framework/gpu-simulator/gpgpu-sim/setup_environment
 # Configure Accel-Sim
 export TRACER_PATH=$PROJECT_ROOT/backend/accel-sim/util/tracer_nvbit
-export TRACER_TOOLS=${TRACER_TOOLS}/tracer_tool
+export TRACER_TOOLS=${TRACER_PATH}/tracer_tool
 export TRACER_LIB=${TRACER_TOOLS}/tracer_tool.so
 export TRACER_POST=${TRACER_TOOLS}/traces-processing/post-traces-processing
 echo "Use LD_PRELOAD=$TRACER_LIB as prefix to run the program with tracer"
