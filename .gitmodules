@@ -14,3 +14,6 @@
 [submodule "workloads/pytorch-examples"]
 	path = workloads/pytorch-examples
 	url = git@code.stanford.edu:tambe-lab/pytorch-examples.git
+[submodule "lib/pybind11"]
+	path = lib/pybind11
+	url = https://github.com/pybind/pybind11.git
