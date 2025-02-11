@@ -38,7 +38,14 @@ RUN apt-get update
 RUN apt-get -y upgrade
 
 # Install other build tools
+RUN apt-get remove --purge python3.*
+RUN apt-get -y autoremove
+RUN apt-get -y autoclean
 RUN apt-get -y install python3.12 python3.12-dev python3-pip
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.12 1
+RUN update-alternatives --install /usr/bin/python python3 /usr/bin/python3.12 1
+RUN update-alternatives --set python /usr/bin/python3.12
+RUN update-alternatives --set python3 /usr/bin/python3.12
 RUN python3 -m pip install --upgrade pip
 RUN python3 --version
 RUN apt-get -y install git openssh-client wget build-essential g++ vim cmake \
@@ -52,13 +59,14 @@ RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && s
 RUN --mount=type=ssh git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
 
 # Set environment variables
-ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64/stubs/:$LD_LIBRARY_PATH
 ENV CUDA_INSTALL_PATH=/usr/local/cuda-11.8
 ENV PTXAS_CUDA_INSTALL_PATH=/usr/local/cuda-11.8
 ENV CUDNN_PATH=/usr/include
 ENV PROJECT_ROOT=/gainsight
 ENV PYTHONPATH=/opt/nvidia/nsight-compute/2022.3.0/extras/python:${PYTHONPATH}
 ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
+RUN ln -sfn $CUDNN_PATH/lib $CUDNN_PATH/lib64
+ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64/stubs/:$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH:$LD_LIBRARY_PATH
 
 # Install Python requirements
 WORKDIR /gainsight
