@@ -14,13 +14,13 @@
 # limitations under the License.
 
 # Build using the following command:
-# DOCKER_BUILDKIT=1 docker build -t gainsight:clean --ssh default=[PATH_TO_SSH_KEY] .
-# docker run --gpus all -it --rm gainsight:clean
+# DOCKER_BUILDKIT=1 docker build --target base -t tambe-lab/gainsight:base --ssh default=~/.ssh/id_ed25519 .
+# docker run --gpus all -it --rm gainsight:base
 # The built docker image has a size of 23.8GB
 
 # Stage 1: Build the image and dependencies
 # Pull base image and set shell
-FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu20.04 AS gainsight
+FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu20.04 AS base
 SHELL ["/bin/bash", "-c"]
 RUN ln -snf /bin/bash /bin/sh
 
@@ -32,7 +32,10 @@ RUN ln -fs /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
 RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
 RUN apt-get -y install apt-utils software-properties-common
 RUN add-apt-repository ppa:deadsnakes/ppa
+# RUN wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2004/x86_64/cuda-keyring_1.1-1_all.deb
+# dpkg -i cuda-keyring_1.1-1_all.deb
 RUN apt-get update
+RUN apt-get -y upgrade
 
 # Install other build tools
 RUN apt-get -y install python3.12 python3.12-dev python3-pip
@@ -57,21 +60,28 @@ ENV PROJECT_ROOT=/gainsight
 ENV PYTHONPATH=/opt/nvidia/nsight-compute/2022.3.0/extras/python:${PYTHONPATH}
 ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
 
+# Install Python requirements
+WORKDIR /gainsight
+RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+RUN MAKEFLAGS="-j$(nproc)" pip3 install -r requirements.txt
+RUN python3 -c "import ncu_report"
+
 # Set symbolic links
 RUN rm -rf gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
 RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
 RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
 RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
 RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p logs
 
-# Install Python requirements
-WORKDIR /gainsight
-RUN pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-RUN pip3 install -r requirements.txt
-RUN python3 -c "import ncu_report"
+# Install cuDNN
+# Don't install cuDNN 9 for now unless workloads introduce breaking changes
+# RUN apt-get -y install cudnn9-cuda-11
+# RUN pip3 install nvidia_cudnn_frontend
+# RUN python3 -c "import cudnn"
 
 # Stage 2: Build GPGPU-Sim workloads
-FROM gainsight AS gainsight_accel_sim
+FROM base AS accel_sim
 ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
 ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
 ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks

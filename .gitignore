@@ -10,11 +10,14 @@ workloads/online-softmax
 __pycache__/
 *.pyc
 logs/
+logs
 bin/
 condaenv*
 *.ppm
 backend/ncu-nvbit/libnvbit.a
 backend/ncu-nvbit/cupti_samples
 backend/ncu-nvbit/cupti_docs
+backend/accel-sim/gpu-simulator/extern
+backend/accel-sim/util/tracer_nvbit/nvbit_release
 *.o
 *.so
