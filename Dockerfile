@@ -4,9 +4,7 @@
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
-#
 #      https://www.apache.org/licenses/LICENSE-2.0
-#
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -15,10 +13,10 @@
 
 # Build using the following command:
 # DOCKER_BUILDKIT=1 docker build --target base -t tambe-lab/gainsight:base --ssh default=~/.ssh/id_ed25519 .
+# Run using the following command:
 # docker run --gpus all -it --rm gainsight:base
-# The built docker image has a size of 23.3GB
+# The built docker image has a size of 32.7GB over 617.7 seconds
 
-# Stage 1: Build the image and dependencies
 # Pull base image and set shell
 FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04 AS base
 SHELL ["/bin/bash", "-c"]
@@ -106,3 +104,7 @@ ENV TRACER_POST_PROCESS=/gainsight/backend/accel-sim/util/tracer_nvbit/tracer_to
 # Make Accel-Sim
 WORKDIR /gainsight/backend/accel-sim/gpu-simulator/
 RUN source setup_environment.sh && make -j$(nproc)
+
+# Make NVBit Runtime
+WORKDIR /gainsight/backend/ncu-nvbit
+RUN make -j$(nproc)

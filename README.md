@@ -7,8 +7,36 @@ Placeholder README for profiler git repository -- this is definitely long overdu
 It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
 
 ```bash
+git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
 git submodule update --init --recursive
 ```
+
+### Docker Installation
+
+Docker is the preferred method of running this project.
+This project was originally built with Docker version 27.3.1 and NVIDIA Container Toolkit version 1.17.4.
+It is assumed that you are running a *nix-based operation system of the x86_64 architecture with an NVIDIA GPU from anywhere between the Kepler and Hopper architectures.
+Please refer to the [official Docker documentation](https://docs.docker.com/engine/install/) for instructions on how to install Docker and the [official NVIDIA Container Toolkit documentation](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for instructions on how to install the NVIDIA Container Toolkit.
+
+After installing Docker and the NVIDIA Container Toolkit, you can build the Docker image by running the following command. 
+
+```bash
+DOCKER_BUILDKIT=1 docker build --target base -t gainsight:base --ssh default=[PATH TO SSH PRIVATE KEY] .
+```
+
+Note that you will need to replace `[PATH TO SSH PRIVATE KEY]` with the path to your SSH private key that can grant you access to this repository.
+The build process will take about 10 minutes and requires about 33 GB of disk space.
+
+After building the Docker image, you can run the Docker container and interact with the tool by running the following command:
+
+```bash
+docker run --gpus all -it --rm gainsight:base
+```
+
+### Conda Installation
+
+> [!Warning]
+> This installation method is considered deprecated and is not recommended for use. It is not guarenteed to work on almost any system other than the one it was originally developed on.
 
 This project uses conda to manage dependencies. To install the necessary dependencies, run the following commands:
 
@@ -51,16 +79,12 @@ The `frontend` directory contains the source code for the frontend that processe
 The `workloads` directory contains the source code for various workloads that can be used to test the profiler.
 Currently supported workloads include:
 
-- `cs-149-hw3`: A simple CUDA-based graphic renderer that can be used as a trivial sanity check for the profiler.
-- `cuda-samples`: A collection of CUDA samples from NVIDIA that can be used to test various CUDA features.
-- `DeepBench`: A collection of deep learning kernels from Baidu that can be used to test the profiler on simple deep learning workloads.
-- `gpu-app-collection`: A curated list of benchmarks from the developers of Accel-Sim consisting of small workloads specifically designed for simulation-based profiling.
-- `long-range-arena`: A collection of transformer-based AI workloads from Google.
+- `accel-sim-benchmarks`: A curated list of benchmarks from the developers of Accel-Sim consisting of small workloads specifically designed for simulation-based profiling.
 - `pytorch-examples`: A collection of PyTorch examples that can be used to test the profiler on Python code.
 
 ### Libraries
 
-The `lib` directory contains the source code for various libraries that are used by the profiler.
+The `lib` directory contains the source code for various libraries that are used by the profiler, namely PyBind 11 and NVBit 1.7.
 
 ### Logs
 
@@ -81,18 +105,4 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-```
-
-## TODO List
-
-- [x] Modify the `setup.sh` script and `deactivate.sh` script to work with the new paths
-- [x] Modify the runtime scripts in the backend to ensure minimal data movement -- maybe write a new Python script to handle this
-
-## Docker file command list
-
-This tool is best run with Docker and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html). To build the Docker image, run the following commands:
-
-```bash
-docker build --ssh default=$HOME/.ssh/id_ed25519 Dockerfile
-docker run -it --rm --runtime=nvidia --gpus all nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu20.04
 ```
