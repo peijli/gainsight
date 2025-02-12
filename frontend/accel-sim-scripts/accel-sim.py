@@ -15,6 +15,7 @@
 import os, sys, re
 import argparse, shlex
 from datetime import datetime
+from simulation_parser import SimulationParser
 import subprocess
 
 def parse_args():
@@ -135,8 +136,13 @@ def run_ncu():
 def run_sampling():
     pass
 
-def run_post_processing():
-    pass
+def run_post_processing(log_config):
+    cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
+    parser = SimulationParser(cache_log_path)
+    parser.parse_log_file()
+    parser.to_csv()
+    parser.plot_histograms()
+    return
 
     
 if __name__ == "__main__":
@@ -168,12 +174,12 @@ if __name__ == "__main__":
     print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
-    # run_tracer(program, args, log_config)
+    run_tracer(program, args, log_config)
     
-    # if cmd_args.sample:
-    #     run_sampling(program, args, log_config)
-    #     # TODO: do something with the traces
+    if cmd_args.sample:
+        run_sampling(program, args, log_config)
+        # TODO: do something with the traces
     
     run_accel_sim(program, args, log_config, cmd_args.arch)
-    # run_post_processing()
+    run_post_processing(log_config)
     

@@ -44,28 +44,6 @@ import sys
 import subprocess
 from datetime import datetime
 
-
-def get_metrics():
-    """
-    Get the metrics to collect for Nsight Compute profiling.
-    The metrics are read from the 'metrics_list.json' file in the same directory as this script.
-
-    Returns:
-        str: A comma-separated string of the metrics to collect.
-    """
-    # TODO: make this configurable
-    metrics_path = os.path.join(os.path.dirname(__file__), "metrics_list.json")
-    metrics = {}
-    with open(metrics_path, 'r') as metrics_file:
-        metrics = json.load(metrics_file)
-    metrics_str = ""
-    for key, value in metrics.items():
-        metrics_str += ",".join(value) + ","
-    if metrics_str == "":
-        raise ValueError("Error: No metrics found in the metrics_list.json file")
-    return metrics_str[:-1]
-
-
 def parse_args():
     """
     Parse command-line arguments for the Nsight Compute profiling script.
@@ -95,147 +73,146 @@ def parse_args():
     return args
 
 
-def get_output_names(program):
-    """
-    Generate output file names and create a directory for logs.
-    The output directory is created in the 'logs' directory of the project root,
-    with the format 'logs/<program_name>/<log_file_name>'.
-    The log file name is generated with the format '<program_name>_<timestamp>',
-    where the timestamp is formatted as 'YYYY-MM-DD_HH-MM-SS'.
-
-    Args:
-        program (str): The program for which to generate log file names.
-
-    Returns:
-        tuple: A tuple containing the log file name and log file path.
-    """
-    basename = os.path.basename(program)
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    log_file_name = f"{basename}_{timestamp}"
-    # Create a directory to store the logs
-    log_file_path = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
-    os.makedirs(log_file_path, exist_ok=True)
-    log_config = (log_file_name, log_file_path)
-    return log_config
-
-
-def run_nvbit(program, args, log_config, dry_run=True):
-    """
-    Run NVBit on the specified program with the given arguments.
-
-    Args:
-        program (str): The program to run.
-        args (list): The arguments to pass to the program.
-        log_config (tuple): A tuple containing the log file name and log file path.
-    """
-    # Run NVBit
-    nvbit_lib = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit', 'ncu-nvbit.so')
-    if not os.path.isfile(nvbit_lib):
-        print("Compiling NVBit")
-        subprocess.run(['make', '-C', os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit')])
+class NsightNVBitRunner:
+    def __init__(self):
+        # Initialize member variables that will hold the state from main.
+        self.cmd_args = None
+        self.program = None
+        self.output_program_name = None
+        self.args = None
+        self.log_config = None
         
-    # Create a unique log file name
-    log_file_name, log_file_path = log_config
-    nvbit_output_file = os.path.join(log_file_path, f"{log_file_name}.nvbit")    
+    def __init__(self, program_name, program_args):
+        self.program = os.path.realpath(program_name)
+        self.output_program_name = os.path.basename(program_name)
+        self.args = program_args
+        if self.program == "python3" or self.program == "python":
+            self.program = sys.executable
+            self.output_program_name = os.path.basename(self.args[0]).replace(".py", "")
+        if self.program.endswith(".py"):
+            self.output_program_name = os.path.basename(self.program).replace(".py", "")
+            self.args = [self.program] + self.args
+            self.program = sys.executable
 
-    nvbit_env = {}
-    nvbit_env['NOBANNER'] = '1'
-    nvbit_env['MANGLED_NAMES'] = '1'
-    nvbit_env['CUDA_INJECTION64_PATH'] = nvbit_lib
-    nvbit_env['PATH'] = os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda') + '/bin:' + os.getenv('PATH', '')
-    
-    # print the command with environment variables
-    nvbit_env_str = ' '.join([f'{k}={v}' for k, v in nvbit_env.items()])
-    print(f"Running NVBit with the following command: {nvbit_env_str} {program} {' '.join(args)}")
-    
-    if not dry_run:
-        with open(nvbit_output_file, 'w') as log_file:
-            subprocess.run([program] + args, stdout=log_file, stderr=subprocess.STDOUT, env=nvbit_env)
-        print(f"Check {nvbit_output_file} for the NVBit output")
-    
-    
-def run_ncu(program, args, log_config, dry_run=True):
-    """
-    Run Nsight Compute on the specified program with the given arguments.
-    TODO: Add support for custom Nsight Compute metrics.
+        self.log_config = self.get_output_names(self.output_program_name)
+        # Print configuration summary
+        print("*" * 27 + " Profiling Configuration " + "*" * 27)
+        print(f"Running program: {self.program} with arguments: {' '.join(self.args)}")
+        print(f"Log file name: {self.log_config[0]}")
+        print(f"Log file path: {self.log_config[1]}")
+        print("*" * 80 + "\n")
 
-    Args:
-        program (str): The program to run.
-        args (list): The arguments to pass to the program.
-        log_config (tuple): A tuple containing the log file name and log file path.
+    def get_metrics(self):
+        """
+        Get the metrics to collect for Nsight Compute profiling.
+        The metrics are read from the 'metrics_list.json' file in the same directory as this script.
 
-    Raises:
-        FileNotFoundError: If the Nsight Compute CLI is not found.
-        subprocess.CalledProcessError: If the Nsight Compute execution fails.
-    """
-    # Get the path to the Nsight Compute CLI
-    ncu = os.path.join(os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda'), 'bin', 'ncu')
-    if not os.path.isfile(ncu):
-        raise FileNotFoundError("Error: Nsight Compute CLI not found at {ncu}")
-    log_file_name, log_file_path = log_config
-    # Configure the Nsight Compute output file
-    ncu_output_file = os.path.join(log_file_path, f"{log_file_name}.ncu-rep")
-    ncu_log_file = os.path.join(log_file_path, f"{log_file_name}.log")
-    
-    # Arguments for Nsight Compute export
-    export_args = [
-        '--rename-kernels-export', 'yes',
-        '--rename-kernels-path', os.path.join(log_file_path, f"{log_file_name}.kernels"),
-        '--export', ncu_output_file
-    ]
-    
-    # Arguments for Nsight Compute CLI
-    ncu_args = [
-        '--config-file', 'off',
-        '--force-overwrite',
-        '--clock-control', 'none',
-        '--rename-kernels', 'off',
-        '--replay-mode', 'kernel',
-    ]
-    
-    # Construct the Nsight Compute command
-    cmd = [ncu] + ncu_args + ['--metrics', get_metrics()] + export_args + [program] + args
-    print(f"Running Nsight Compute with the following command: {' '.join(cmd)}")
-    
-    if not dry_run:
-        with open(ncu_log_file, 'w') as log_file:
-            subprocess.run(cmd, stdout=log_file, stderr=subprocess.STDOUT)
-        print(f"Check {ncu_output_file} for the Nsight Compute report")
-  
+        Returns:
+            str: A comma-separated string of the metrics to collect.
+        """
+        metrics_path = os.path.join(os.path.dirname(__file__), "metrics_list.json")
+        with open(metrics_path, 'r') as metrics_file:
+            metrics = json.load(metrics_file)
+        metrics_str = ""
+        for key, value in metrics.items():
+            metrics_str += ",".join(value) + ","
+        if metrics_str == "":
+            raise ValueError("Error: No metrics found in the metrics_list.json file")
+        return metrics_str[:-1]
+
+    def get_output_names(self, program):
+        """
+        Generate output file names and create a directory for logs.
+        The output directory is created in the 'logs' directory of the project root,
+        with the format 'logs/<program_name>/<log_file_name>'.
+        The log file name is generated with the format '<program_name>_<timestamp>',
+        where the timestamp is formatted as 'YYYY-MM-DD_HH-MM-SS'.
+
+        Args:
+            program (str): The program for which to generate log file names.
+
+        Returns:
+            tuple: A tuple containing the log file name and log file path.
+        """
+        basename = os.path.basename(program)
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        log_file_name = f"{basename}_{timestamp}"
+        log_file_path = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
+        os.makedirs(log_file_path, exist_ok=True)
+        return (log_file_name, log_file_path)
+
+    def run_nvbit(self, dry_run=True):
+        """
+        Run NVBit on the specified program with the given arguments.
+
+        Args:
+            program (str): The program to run.
+            args (list): The arguments to pass to the program.
+            log_config (tuple): A tuple containing the log file name and log file path.
+        """
+        nvbit_lib = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit', 'ncu-nvbit.so')
+        if not os.path.isfile(nvbit_lib):
+            print("Compiling NVBit")
+            subprocess.run(['make', '-C', os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit')])
+        log_file_name, log_file_path = self.log_config
+        nvbit_output_file = os.path.join(log_file_path, f"{log_file_name}.nvbit")
+        nvbit_env = {
+            'NOBANNER': '1',
+            'MANGLED_NAMES': '1',
+            'CUDA_INJECTION64_PATH': nvbit_lib,
+            'PATH': os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda') + '/bin:' + os.getenv('PATH', '')
+        }
+        nvbit_env_str = ' '.join([f'{k}={v}' for k, v in nvbit_env.items()])
+        print(f"Running NVBit with the following command: {nvbit_env_str} {self.program} {' '.join(self.args)}")
+        if not dry_run:
+            with open(nvbit_output_file, 'w') as log_file:
+                subprocess.run([self.program] + self.args, stdout=log_file, stderr=subprocess.STDOUT, env=nvbit_env)
+            print(f"Check {nvbit_output_file} for the NVBit output")
+
+    def run_ncu(self, dry_run=True):
+        """
+        Run Nsight Compute on the specified program with the given arguments.
+        TODO: Add support for custom Nsight Compute metrics.
+
+        Args:
+            program (str): The program to run.
+            args (list): The arguments to pass to the program.
+            log_config (tuple): A tuple containing the log file name and log file path.
+
+        Raises:
+            FileNotFoundError: If the Nsight Compute CLI is not found.
+            subprocess.CalledProcessError: If the Nsight Compute execution fails.
+        """
+        ncu = os.path.join(os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda'), 'bin', 'ncu')
+        if not os.path.isfile(ncu):
+            raise FileNotFoundError("Error: Nsight Compute CLI not found at {ncu}")
+        log_file_name, log_file_path = self.log_config
+        ncu_output_file = os.path.join(log_file_path, f"{log_file_name}.ncu-rep")
+        ncu_log_file = os.path.join(log_file_path, f"{log_file_name}.log")
+        export_args = [
+            '--rename-kernels-export', 'yes',
+            '--rename-kernels-path', os.path.join(log_file_path, f"{log_file_name}.kernels"),
+            '--export', ncu_output_file
+        ]
+        ncu_args = [
+            '--config-file', 'off',
+            '--force-overwrite',
+            '--clock-control', 'none',
+            '--rename-kernels', 'off',
+            '--replay-mode', 'kernel',
+        ]
+        cmd = [ncu] + ncu_args + ['--metrics', self.get_metrics()] + export_args + [self.program] + self.args
+        print(f"Running Nsight Compute with the following command: {' '.join(cmd)}")
+        if not dry_run:
+            with open(ncu_log_file, 'w') as log_file:
+                subprocess.run(cmd, stdout=log_file, stderr=subprocess.STDOUT)
+            print(f"Check {ncu_output_file} for the Nsight Compute report")
+
 
 if __name__ == "__main__":
-    # Parse the command line arguments
     cmd_args = parse_args()
-    program = cmd_args.program
-    output_program_name = program  # This might be different for Python programs
-    args = cmd_args.args
-    # If the program is python3, we need to use sys.executable
-    if program == "python3" or program == "python":
-        program = sys.executable
-        output_program_name = os.path.basename(args[0]).replace(".py", "")
-    # If the program is a .py file, we need to use sys.executable
-    if program.endswith(".py"):
-        output_program_name = os.path.basename(program).replace(".py", "")
-        args = [program] + args
-        program = sys.executable
-        
-    # Get the output file names
-    log_config = get_output_names(output_program_name)
-        
-    # Print the arguments
-    print("*" * 27 + " Profiling Configuration " + "*" * 27)
-    print(f"Running program: {program} with arguments: {' '.join(args)}")
-    print(f"Running Nsight Compute: {cmd_args.ncu}")
-    print(f"Running NVBit: {cmd_args.nvbit}")
-    print(f"Dry run: {cmd_args.dry_run}")
-    print(f"Log file name: {log_config[0]}")
-    print(f"Log file path: {log_config[1]}")
-    print("*" * 80 + "\n")
-    
-    # Run Nsight Compute
+    runner = NsightNVBitRunner(cmd_args.program, cmd_args.args)
     if cmd_args.ncu:
-        run_ncu(program, args, log_config, cmd_args.dry_run)
-    # Run NVBit
+        runner.run_ncu(cmd_args.dry_run)
     if cmd_args.nvbit:
-        run_nvbit(program, args, log_config, cmd_args.dry_run)
-    
+        runner.run_nvbit(cmd_args.dry_run)

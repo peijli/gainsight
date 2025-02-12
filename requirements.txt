@@ -5,7 +5,7 @@ kaleido
 psutil
 scikit-learn
 scipy
-numpy
+numpy==1.26.4
 matplotlib
 seaborn
 pandas
