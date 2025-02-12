@@ -1,29 +1,22 @@
 #! /usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-"""
- Copyright 2025 Peijing Li and Stanford University
-
- Licensed under the Apache License, Version 2.0 (the "License");
- you may not use this file except in compliance with the License.
- You may obtain a copy of the License at
-
-      https://www.apache.org/licenses/LICENSE-2.0
-
- Unless required by applicable law or agreed to in writing, software
- distributed under the License is distributed on an "AS IS" BASIS,
- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- See the License for the specific language governing permissions and
- limitations under the License.
-"""
+# Copyright 2025 Peijing Li and Stanford University
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#     http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
 """
 This script profiles a specified program using NVIDIA Nsight Compute CLI or NVBit.
 
 It allows the user to run Nsight Compute or NVBit on a given program with specified arguments,
 and generates log files containing the profiling results.
-
-TODO: Implement Nsight Systems support.
 
 Usage:
     python launch_ncu.py [--ncu] [--nvbit] <program> <args>
@@ -217,13 +210,17 @@ if __name__ == "__main__":
     output_program_name = program  # This might be different for Python programs
     args = cmd_args.args
     # If the program is python3, we need to use sys.executable
-    if program == "python3":
+    if program == "python3" or program == "python":
         program = sys.executable
+        output_program_name = os.path.basename(args[0]).replace(".py", "")
     # If the program is a .py file, we need to use sys.executable
     if program.endswith(".py"):
-        output_program_name = os.path.basename(program)
+        output_program_name = os.path.basename(program).replace(".py", "")
         args = [program] + args
         program = sys.executable
+        
+    # Get the output file names
+    log_config = get_output_names(output_program_name)
         
     # Print the arguments
     print("*" * 27 + " Profiling Configuration " + "*" * 27)
@@ -231,10 +228,9 @@ if __name__ == "__main__":
     print(f"Running Nsight Compute: {cmd_args.ncu}")
     print(f"Running NVBit: {cmd_args.nvbit}")
     print(f"Dry run: {cmd_args.dry_run}")
+    print(f"Log file name: {log_config[0]}")
+    print(f"Log file path: {log_config[1]}")
     print("*" * 80 + "\n")
-    
-    # Get the output file names
-    log_config = get_output_names(output_program_name)
     
     # Run Nsight Compute
     if cmd_args.ncu:
