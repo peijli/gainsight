@@ -9,15 +9,7 @@ ifeq ($(NVCC_VER_CHECK),0)
 $(error ERROR: nvcc version >= $(NVCC_VER_REQ) required to compile an nvbit tool! Instrumented applications can still use lower versions of nvcc.)
 endif
 
-PTXAS_VER_ADD_FLAG=12.3
-PTXAS_VER=$(shell $(PTXAS) --version | grep release | cut -f2 -d, | cut -f3 -d' ')
-PTXAS_VER_CHECK=$(shell echo "${PTXAS_VER} >= $(PTXAS_VER_ADD_FLAG)" | bc)
-
-ifeq ($(PTXAS_VER_CHECK), 0)
 MAXRREGCOUNT_FLAG=-maxrregcount=24
-else
-MAXRREGCOUNT_FLAG=
-endif
 
 NVBIT_PATH?=../../lib/nvbit_release/core
 
@@ -29,7 +21,7 @@ NVCC_PATH=-L $(subst bin/nvcc,lib64,$(shell which nvcc | tr -s /))
 SOURCES=$(wildcard *.cu)
 
 OBJECTS=$(SOURCES:.cu=.o)
-ARCH?=sm_90
+ARCH?=sm_86
 
 mkfile_path := $(abspath $(lastword $(MAKEFILE_LIST)))
 current_dir := $(notdir $(patsubst %/,%,$(dir $(mkfile_path))))
