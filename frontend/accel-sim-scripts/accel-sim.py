@@ -123,12 +123,11 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     cache_log_path = os.path.join(log_file_path, f"{log_file_name}.cache.log")
     main_log_path = os.path.join(log_file_path, f"{log_file_name}.log")
     
-    run_trace_sh = f"""
-    source {accel_sim_root}/setup_environment.sh;
-    stdbuf -oL -eL {cmd_str} | tee >(grep -E "L1|L2" > f{log_file_path}/f{log_file_name}.cache.log) | tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > f{log_file_path}/f{log_file_name}.log);
-    """
+    env['CMD_STR'] = cmd_str
+    env['LOG_FILE_NAME'] = log_file_name
+    env['LOG_FILE_PATH'] = log_file_path
     
-    return subprocess.run(['/bin/bash', '-c', run_trace_sh], shell=True, env=env)
+    subprocess.run("/gainsight/frontend/accel-sim-scripts/run_trace.sh", shell=True, env=env)
 
 def run_ncu():
     pass
