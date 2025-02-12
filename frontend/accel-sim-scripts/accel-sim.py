@@ -90,7 +90,7 @@ def run_tracer(program, args, log_config):
         if trace_file.endswith('.trace'):
             os.remove(os.path.join(trace_path, trace_file))
             
-    print(f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernels have been saved to {trace_path}")
+    print(f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
     return trace_path
 
 
@@ -168,15 +168,15 @@ if __name__ == "__main__":
     print(f"Log file name: {log_config[0]}")
     print(f"Log file path: {log_config[1]}")
     print("*" * 80 + "\n")
-    print(f"NOTE: Run source /gainsight/backend/accel-sim/gpu-simulator/setup_environment.sh before running the simulator")
+    print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
-    # run_tracer(program, args, log_config)
+    run_tracer(program, args, log_config)
     
     # if cmd_args.sample:
     #     run_sampling(program, args, log_config)
     #     # TODO: do something with the traces
     
-    # run_accel_sim(program, args, log_config, cmd_args.arch)
+    run_accel_sim(program, args, log_config, cmd_args.arch)
     # run_post_processing()
     
