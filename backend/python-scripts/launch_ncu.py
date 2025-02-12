@@ -86,7 +86,7 @@ class NsightNVBitRunner:
         self.program = os.path.realpath(program_name)
         self.output_program_name = os.path.basename(program_name)
         self.args = program_args
-        if program_name == "python3" or program_name == "python":
+        if program_name == "python3" or program_name == "python" or program_name == "torchrun":
             self.program = sys.executable
             self.output_program_name = os.path.basename(self.args[0]).replace(".py", "")
         if self.program.endswith(".py"):

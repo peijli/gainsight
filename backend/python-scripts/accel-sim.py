@@ -160,11 +160,11 @@ if __name__ == "__main__":
     output_program_name = os.path.basename(cmd_args.program)
     args = cmd_args.args
     # If the program is python3, we need to use sys.executable
-    if program == "python3" or program == "python":
+    if cmd_args.program == "python3" or cmd_args.program == "python" or cmd_args.program == "torchrun":
         program = sys.executable
         output_program_name = os.path.basename(args[0]).replace(".py", "")
     # If the program is a .py file, we need to use sys.executable
-    if program.endswith(".py"):
+    if cmd_args.program.endswith(".py"):
         output_program_name = os.path.basename(program).replace(".py", "")
         args = [program] + args
         program = sys.executable

@@ -4,7 +4,7 @@ plotly
 kaleido
 psutil
 scikit-learn
-scipy
+scipy==1.11.2
 numpy==1.26.4
 matplotlib
 seaborn
