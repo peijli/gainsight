@@ -8,6 +8,11 @@ This repository contains the source code for the Gainsight project, which aims t
 - [ ] Edit Wiki to reflect the current state of the project, in particular that of Accel-Sim.
 - [ ] Think of more turnkey solutions for profiling on any given backend and workload.
 
+```
+CUDA_VISIBLE_DEVICES=1 python3 main.py --model Transformer --emsize 32 --nlayers 4 --cuda --nhead 4 --batch_size 32 --epochs 5
+python3 generate.py --words 10 --cuda --seed 114514 --log-interval 1
+```
+
 ## Wiki
 
 More detailed information about the project can be found in the [wiki](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home).
