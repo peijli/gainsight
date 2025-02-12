@@ -31,7 +31,9 @@ RUN apt-get -y install apt-utils software-properties-common
 # Install other build tools
 RUN apt-get -y install git openssh-client wget build-essential g++ vim \
     cmake xutils-dev bison zlib1g-dev flex libglu1-mesa-dev libssl-dev \
-    libxml2-dev libboost-all-dev libxml2-dev freeglut3-dev libxmu-dev libxi-dev
+    libxml2-dev libboost-all-dev libxml2-dev freeglut3-dev libxmu-dev \
+    libxi-dev nsight-compute-2025.1.0
+# RUN apt remove --purge -y nsight-compute-2022.3.0
 RUN apt-get -y autoremove && apt-get -y autoclean
 WORKDIR /opt
 RUN wget https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
@@ -62,7 +64,7 @@ ENV CUDNN_PATH=/usr/include
 RUN ln -sfn /opt/anaconda3/envs/gainsight/lib /opt/anaconda3/envs/gainsight/lib64
 RUN ln -sfn $CUDA_INSTALL_PATH/lib64 $CUDA_INSTALL_PATH/targets/x86_64-linux/lib
 ENV PROJECT_ROOT=/gainsight
-ENV PYTHONPATH=/opt/nvidia/nsight-compute/2022.3.0/extras/python:${PYTHONPATH}
+ENV PYTHONPATH=/opt/nvidia/nsight-compute/2025.1.0/extras/python:${PYTHONPATH}
 ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64/stubs/:$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH:/usr/lib/x86_64-linux-gnu:/usr/lib:$LD_LIBRARY_PATH
 ENV LDFLAGS="-L/usr/local/cuda/lib64/stubs/ -L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDNN_PATH -L/usr/lib/x86_64-linux-gnu -L/usr/lib"

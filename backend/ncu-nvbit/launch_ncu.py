@@ -149,6 +149,7 @@ def run_nvbit(program, args, log_config, dry_run=True):
     nvbit_env['NOBANNER'] = '1'
     nvbit_env['MANGLED_NAMES'] = '1'
     nvbit_env['CUDA_INJECTION64_PATH'] = nvbit_lib
+    nvbit_env['PATH'] = os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda') + '/bin:' + os.getenv('PATH', '')
     
     # print the command with environment variables
     nvbit_env_str = ' '.join([f'{k}={v}' for k, v in nvbit_env.items()])
