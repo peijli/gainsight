@@ -4,6 +4,7 @@ workloads/data
 workloads/DeepBench
 workloads/long-range-arena
 workloads/online-softmax
+workloads/cuda-samples-11.8
 .conda/
 .vscode/
 .idea/

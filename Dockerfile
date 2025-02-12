@@ -29,9 +29,9 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends
 RUN apt-get -y install apt-utils software-properties-common
 
 # Install other build tools
-RUN apt-get -y install git openssh-client wget build-essential g++ vim cmake \
-    xutils-dev bison zlib1g-dev flex libglu1-mesa-dev libssl-dev  \
-    libxml2-dev libboost-all-dev libxml2-dev 
+RUN apt-get -y install git openssh-client wget build-essential g++ vim \
+    cmake xutils-dev bison zlib1g-dev flex libglu1-mesa-dev libssl-dev \
+    libxml2-dev libboost-all-dev libxml2-dev freeglut3-dev libxmu-dev libxi-dev
 RUN apt-get -y autoremove && apt-get -y autoclean
 WORKDIR /opt
 RUN wget https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
@@ -77,7 +77,8 @@ WORKDIR /gainsight
 SHELL ["conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
 RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
 RUN MAKEFLAGS="-j$(nproc)" pip3 install -r requirements.txt
-RUN python3 -c "import ncu_report"
+# Append conda environment to bashrc
+RUN echo "conda activate gainsight" >> /root/.bashrc
 
 # Install cuDNN
 # Don't install cuDNN 9 for now unless workloads introduce breaking changes
@@ -90,6 +91,13 @@ WORKDIR /gainsight/workloads/accel-sim-benchmarks
 RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
 RUN make data -C ./src
 RUN rm -rf all.gpgpu-sim-app-data.tgz
+
+# Get CUDA samples
+WORKDIR /gainsight/workloads
+RUN wget https://github.com/NVIDIA/cuda-samples/archive/refs/tags/v11.8.tar.gz
+RUN tar -xzvf v11.8.tar.gz
+WORKDIR /gainsight/workloads/cuda-samples-11.8
+RUN make -j$(nproc)
 
 # Build Accel-Sim
 # Make Accel-Sim Tracer
@@ -108,3 +116,5 @@ RUN source setup_environment.sh && make -j$(nproc)
 # Make NVBit Runtime
 WORKDIR /gainsight/backend/ncu-nvbit
 RUN make -j$(nproc)
+
+WORKDIR /gainsight

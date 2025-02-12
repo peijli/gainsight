@@ -17,3 +17,6 @@
 [submodule "lib/pybind11"]
 	path = lib/pybind11
 	url = https://github.com/pybind/pybind11.git
+[submodule "docs"]
+	path = docs
+	url = git@code.stanford.edu:tambe-lab/gainsight.wiki.git

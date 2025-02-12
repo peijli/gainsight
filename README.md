@@ -1,6 +1,6 @@
-# Root Repository for Cache Data Lifetime Profiler
+# Root Repository for Gainsight
 
-Placeholder README for profiler git repository -- this is definitely long overdue
+This repository contains the source code for the Gainsight project, which aims to profile memory access patterns in machine learning workloads to align program behavior with the characteristics of gain cell memories and other forms of emerging on-chip memory.
 
 ## Installation
 
@@ -52,11 +52,6 @@ After installing the environment, you can setup relevant environment variables b
 ```bash
 source setup.sh
 ```
-
-## Building programs with custom CUDA runtime path
-
-The setup script automatically configures the `LDFLAGS` and `LD_LIBRARY_PATH` environment variables to include the custom CUDA runtime path. 
-Please ensure that you use these two environment variables when building CUDA programs for your own workloads.
 
 ## Project File Structure
 
