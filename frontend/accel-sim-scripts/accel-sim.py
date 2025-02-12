@@ -77,7 +77,7 @@ def run_tracer(program, args, log_config):
     # Run the tracer
     env = os.environ.copy()
     env['CUDA_INJECTION64_PATH'] = os.path.join(tracer_tool_path, 'tracer_tool.so')
-    subprocess.run([program] + args, cwd=log_file_path, env=env)
+    subprocess.run([program] + args, cwd=log_config[1], env=env)
     
     # Process the traces
     subprocess.run([
@@ -145,8 +145,8 @@ def run_post_processing():
 if __name__ == "__main__":
     cmd_args = parse_args()
     # Print the arguments
-    program = cmd_args.program
-    output_program_name = program  # This might be different for Python programs
+    program = os.path.abspath(cmd_args.program)
+    output_program_name = os.path.basename(cmd_args.program)
     args = cmd_args.args
     # If the program is python3, we need to use sys.executable
     if program == "python3" or program == "python":
@@ -171,12 +171,12 @@ if __name__ == "__main__":
     print(f"NOTE: Run source /gainsight/backend/accel-sim/gpu-simulator/setup_environment.sh before running the simulator")
     print("*" * 80 + "\n")
     
-    run_tracer(program, args, log_config)
+    # run_tracer(program, args, log_config)
     
     # if cmd_args.sample:
     #     run_sampling(program, args, log_config)
     #     # TODO: do something with the traces
     
-    run_accel_sim(program, args, log_config, cmd_args.arch)
+    # run_accel_sim(program, args, log_config, cmd_args.arch)
     # run_post_processing()
     
