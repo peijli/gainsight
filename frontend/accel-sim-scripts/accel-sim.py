@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import os, sys, re
-import argparse
+import argparse, shlex
 from datetime import datetime
 import subprocess
 
@@ -49,6 +49,24 @@ def get_output_names(program):
     os.makedirs(log_file_path, exist_ok=True)
     log_config = (log_file_name, log_file_path)
     return log_config
+
+
+def shell_source(str_script):
+    command = shlex.split(f"env -i bash -c 'set -a && source {str_script} && env -0'")
+    pipe = subprocess.Popen(command, stdout=subprocess.PIPE)
+    #pipe now outputs as byte, so turn it to utf string before parsing
+    output = pipe.communicate()[0].decode('utf-8')
+    #There was always a trailing empty line for me so im removing it. Delete this line if this is not happening for you.
+    output = output[:-1]
+    pre_filter_env = {}
+    #split using null char
+    for line in output.split('\x00'):
+        line = line.split( '=', 1)
+        pre_filter_env[line[0]] = line[1]
+
+    env = os.environ.copy()
+    env.update(pre_filter_env)
+    return env
 
 
 def run_tracer(program, args, log_config):
@@ -113,7 +131,7 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
     gpgpusim_config = os.path.join(gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
     accel_sim_config = os.path.join(accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
-    command = [
+    cmd = [
         accel_sim_exec,
         '-trace', trace_path,
         '-config', gpgpusim_config,
@@ -122,9 +140,11 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
 
     cache_log_path = os.path.join(log_file_path, f"{log_file_name}.cache.log")
     main_log_path = os.path.join(log_file_path, f"{log_file_name}.log")
+    
+    env = shell_source(os.path.join(accel_sim_root, 'setup_environment.sh'))
 
     with open(cache_log_path, 'w') as cache_log, open(main_log_path, 'w') as main_log:
-        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, universal_newlines=True) as process:
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, universal_newlines=True, env=env) as process:
             for line in process.stdout:
                 if re.search(r"L1|L2", line):
                     cache_log.write(line)
@@ -172,7 +192,7 @@ if __name__ == "__main__":
     print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
-    run_tracer(program, args, log_config)
+    # run_tracer(program, args, log_config)
     
     # if cmd_args.sample:
     #     run_sampling(program, args, log_config)
