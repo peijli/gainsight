@@ -51,24 +51,6 @@ def get_output_names(program):
     return log_config
 
 
-def shell_source(str_script):
-    command = shlex.split(f"env -i bash -c 'set -a && source {str_script} && env -0'")
-    pipe = subprocess.Popen(command, stdout=subprocess.PIPE)
-    #pipe now outputs as byte, so turn it to utf string before parsing
-    output = pipe.communicate()[0].decode('utf-8')
-    #There was always a trailing empty line for me so im removing it. Delete this line if this is not happening for you.
-    output = output[:-1]
-    pre_filter_env = {}
-    #split using null char
-    for line in output.split('\x00'):
-        line = line.split( '=', 1)
-        pre_filter_env[line[0]] = line[1]
-
-    env = os.environ.copy()
-    env.update(pre_filter_env)
-    return env
-
-
 def run_tracer(program, args, log_config):
     """Run the NVBit tracer on the program to generate SASS traces.
 
@@ -127,7 +109,6 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     
     # Set arguments for the simulator
     accel_sim_exec = os.path.join(accel_sim_root, 'bin', 'release', 'accel-sim.out')
-    # -trace ${LOG_FILE_PATH}/traces/kernelslist.g
     trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
     gpgpusim_config = os.path.join(gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
     accel_sim_config = os.path.join(accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
@@ -137,21 +118,17 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
         '-config', gpgpusim_config,
         '-config', accel_sim_config
     ]
+    cmd_str = ' '.join(cmd)
 
     cache_log_path = os.path.join(log_file_path, f"{log_file_name}.cache.log")
     main_log_path = os.path.join(log_file_path, f"{log_file_name}.log")
     
-    env = shell_source(os.path.join(accel_sim_root, 'setup_environment.sh'))
-
-    with open(cache_log_path, 'w') as cache_log, open(main_log_path, 'w') as main_log:
-        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, universal_newlines=True, env=env) as process:
-            for line in process.stdout:
-                if re.search(r"L1|L2", line):
-                    cache_log.write(line)
-                if re.search(r"GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:", line):
-                    main_log.write(line)
-                print(line, end='')
-    return
+    run_trace_sh = f"""
+    source {accel_sim_root}/setup_environment.sh;
+    stdbuf -oL -eL {cmd_str} | tee >(grep -E "L1|L2" > f{log_file_path}/f{log_file_name}.cache.log) | tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > f{log_file_path}/f{log_file_name}.log);
+    """
+    
+    return subprocess.run(run_trace_sh, shell=True, env=env)
 
 def run_ncu():
     pass
