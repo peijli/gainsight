@@ -78,7 +78,7 @@ ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 WORKDIR /gainsight
 SHELL ["conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
 RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-RUN MAKEFLAGS="-j$(nproc)" pip3 install -r requirements.txt
+RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
 # Append conda environment to bashrc
 RUN echo "conda activate gainsight" >> /root/.bashrc
 
