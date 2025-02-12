@@ -20,7 +20,7 @@ import json
 from typing import List
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
-from sklearn.metrics import davies_bouldin_score
+from sklearn.metrics import *
 from sklearn.cluster import KMeans
 from matplotlib import pyplot as plt
 
@@ -29,45 +29,41 @@ import pandas as pd
 import ncu_report
 
 class PrincipalKernelSelector:
-    def __init__(self):
+    def __init__(self, ncu_input_file: str):
         # Class member variables for main-function state.
         self.metrics = None
         self.ncu_input_file = None
         self.ncu_data = None
-        self.new_df = None
+        self.pca_df = None
         self.clusters = None
         self.labels = None
         self.centers = None
         self.cluster_counts = None
-
-    def load_metrics(self) -> List[str]:
+        self.centroids = None
+        
         metrics_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "metrics_list.json")
         with open(metrics_path, "r") as metrics_file:
             metrics = json.load(metrics_file)
         concatenated_metrics = []
         for key, value in metrics.items():
             concatenated_metrics.extend(value)
-        return concatenated_metrics
-
-    def read_ncu_report(self, report_path: str, metrics: List[str]):
-        # Load the NCU report
-        ncu_context = ncu_report.load_report(report_path)
+        self.metrics = concatenated_metrics
+        # print(self.metrics)
+        
+        ncu_context = ncu_report.load_report(ncu_input_file)
         ncu_range = ncu_context[0]
         if ncu_context.num_ranges() > 1:
             print("Warning: Multiple ranges found in the input file. Using the first range.")
-        print(f"Loaded {ncu_range.num_actions()} kernels from {report_path}")
+        print(f"Loaded {ncu_range.num_actions()} kernels from {ncu_input_file}")
         kernel_ids = range(ncu_range.num_actions())
         kernel_names = [action.name() for action in ncu_range]
         data = {
             "Kernel Name": kernel_names,
             "Kernel ID": list(kernel_ids),
         }
-        for metric in metrics:
+        for metric in self.metrics:
             data[metric] = [action[metric].value() for action in ncu_range]
-        df = pd.DataFrame(data)
-        print(f"Dataframe shape: {df.shape}")
-        print(df.iloc[:5, :5])
-        return df
+        self.ncu_data = pd.DataFrame(data)
 
     def pca(self, data: pd.DataFrame, var_threshold: float = 0.95):
         data_copy = data.copy()
@@ -96,39 +92,36 @@ class PrincipalKernelSelector:
         min_score = min(scores)
         for i, score in enumerate(scores):
             if score <= 1.05 * min_score:
-                return i + lower_bound, kmeans_labels[i], centers[i]
+                self.clusters = i + lower_bound
+                self.labels = kmeans_labels[i]
+                self.centers = centers[i]
 
-    def select_centroid(self, data, labels, clusters, centers):
+    def select_centroid(self):
         selected = []
-        for i in range(clusters):
-            cluster_data = data[labels == i]
-            distances = np.linalg.norm(cluster_data - centers[i], axis=1)
+        for i in range(self.clusters):
+            cluster_data = self.pca_df[self.labels == i]
+            distances = np.linalg.norm(cluster_data - self.centers[i], axis=1)
             closest = cluster_data.iloc[np.argmin(distances)]
             selected.append(closest)
-        return pd.DataFrame(selected)
+        self.centroids = pd.DataFrame(selected)
 
-    def generate_kernelslist(self, selected):
-        selected_indices = list(selected.index + 1)
+    def generate_kernelslist(self, output_file: str = "kernelslist.g"):
+        selected_indices = list(self.centroids.index + 1)
         selected_indices.sort()
-        with open("kernelslist.g", "w") as f:
+        with open(output_file, "w") as f:
             for index in selected_indices:
                 f.write(f"kernel-{index}.traceg\n")
 
-    def run(self):
-        # Move the main function logic into run(); assign variables as class members.
-        self.metrics = self.load_metrics()
-        self.ncu_input_file = "/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep"
-        self.ncu_data = self.read_ncu_report(self.ncu_input_file, self.metrics)
-        self.new_df, _ = self.pca(self.ncu_data)
-        print(f"PCA shape: {self.new_df.shape}")
-        print(self.new_df.head())
-        self.clusters, self.labels, self.centers = self.kmeans_scan(self.new_df)
+    def run(self, output_file: str = "kernelslist.g"):
+        self.pca_df, _ = self.pca(self.ncu_data)
+        print(f"PCA shape: {self.pca_df.shape}")
+        self.kmeans_scan(self.pca_df)
         print(f"Optimal number of clusters: {self.clusters}")
         self.cluster_counts = np.bincount(self.labels)
         for i, count in enumerate(self.cluster_counts):
             print(f"Cluster {i}: {count} kernels")
-        selected_df = self.select_centroid(self.new_df, self.labels, self.clusters, self.centers)
-        self.generate_kernelslist(selected_df)
+        self.select_centroid()
+        self.generate_kernelslist(output_file)
 
 if __name__ == "__main__":
-    PrincipalKernelSelector().run()
+    PrincipalKernelSelector("/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep").run()

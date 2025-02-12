@@ -16,6 +16,8 @@ import os, sys, re
 import argparse, shlex
 from datetime import datetime
 from simulation_parser import SimulationParser
+from launch_ncu import NsightNVBitRunner
+from pks import PrincipalKernelSelector
 import subprocess
 
 def parse_args():
@@ -133,8 +135,14 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
 def run_ncu():
     pass
 
-def run_sampling():
-    pass
+def run_sampling(program, args, log_config):
+    runner = NsightNVBitRunner(program, args, log_config)
+    ncu_output_file = runner.run_ncu(dry_run=False)
+    pks = PrincipalKernelSelector(ncu_output_file)
+    trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
+    pks.run_pks(trace_path)
+    return trace_path
+    
 
 def run_post_processing(log_config):
     cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
@@ -178,7 +186,6 @@ if __name__ == "__main__":
     
     if cmd_args.sample:
         run_sampling(program, args, log_config)
-        # TODO: do something with the traces
     
     run_accel_sim(program, args, log_config, cmd_args.arch)
     run_post_processing(log_config)

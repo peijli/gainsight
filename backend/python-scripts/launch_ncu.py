@@ -82,7 +82,7 @@ class NsightNVBitRunner:
         self.args = None
         self.log_config = None
         
-    def __init__(self, program_name, program_args):
+    def __init__(self, program_name, program_args, log_config=None):
         self.program = os.path.realpath(program_name)
         self.output_program_name = os.path.basename(program_name)
         self.args = program_args
@@ -93,8 +93,11 @@ class NsightNVBitRunner:
             self.output_program_name = os.path.basename(self.program).replace(".py", "")
             self.args = [self.program] + self.args
             self.program = sys.executable
-
-        self.log_config = self.get_output_names(self.output_program_name)
+            
+        if not log_config:
+            self.log_config = self.get_output_names(self.output_program_name)
+        else:
+            self.log_config = log_config
         # Print configuration summary
         print("*" * 27 + " Profiling Configuration " + "*" * 27)
         print(f"Running program: {self.program} with arguments: {' '.join(self.args)}")
@@ -168,6 +171,8 @@ class NsightNVBitRunner:
             with open(nvbit_output_file, 'w') as log_file:
                 subprocess.run([self.program] + self.args, stdout=log_file, stderr=subprocess.STDOUT, env=nvbit_env)
             print(f"Check {nvbit_output_file} for the NVBit output")
+        return nvbit_output_file
+
 
     def run_ncu(self, dry_run=True):
         """
@@ -207,6 +212,7 @@ class NsightNVBitRunner:
             with open(ncu_log_file, 'w') as log_file:
                 subprocess.run(cmd, stdout=log_file, stderr=subprocess.STDOUT)
             print(f"Check {ncu_output_file} for the Nsight Compute report")
+        return ncu_output_file
 
 
 if __name__ == "__main__":
