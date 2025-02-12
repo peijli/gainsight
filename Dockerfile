@@ -91,15 +91,16 @@ RUN echo "conda activate gainsight" >> /root/.bashrc
 # Build GPGPU-Sim workloads
 WORKDIR /gainsight/workloads/accel-sim-benchmarks
 RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
-RUN make data -C ./src
-RUN rm -rf all.gpgpu-sim-app-data.tgz
+# Download data manually to reduce size of Docker images
+# RUN make data -C ./src
+# RUN rm -rf all.gpgpu-sim-app-data.tgz
 
-# Get CUDA samples
-WORKDIR /gainsight/workloads
-RUN wget https://github.com/NVIDIA/cuda-samples/archive/refs/tags/v11.8.tar.gz
-RUN tar -xzvf v11.8.tar.gz
-WORKDIR /gainsight/workloads/cuda-samples-11.8
-RUN make -j$(nproc)
+# Get CUDA samples manually to reduce size of Docker images
+# WORKDIR /gainsight/workloads
+# RUN wget https://github.com/NVIDIA/cuda-samples/archive/refs/tags/v11.8.tar.gz
+# RUN tar -xzvf v11.8.tar.gz
+# WORKDIR /gainsight/workloads/cuda-samples-11.8
+# RUN make -j$(nproc)
 
 # Build Accel-Sim
 # Make Accel-Sim Tracer
