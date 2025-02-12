@@ -66,7 +66,8 @@ def run_tracer(program, args, log_config):
         str: The path to the directory containing the generated traces.
     """
     trace_path = os.path.join(log_config[1], 'traces')
-    tracer_tool_path = os.getenv('TRACER_TOOLS', '/gainsight/backend/accel-sim/util/tracer_nvbit/tracer_tool')
+    project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+    tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
     
     # Clear the traces directory
     if os.path.exists(trace_path):
@@ -102,8 +103,9 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     # Get and set the environment variables    ]
     log_file_name, log_file_path = log_config
     env = os.environ.copy()
+    project_root = os.getenv('PROJECT_ROOT', '/gainsight')
     ld_library_path = env.get('LD_LIBRARY_PATH', '')
-    accel_sim_root = env.get('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator')
+    accel_sim_root = env.get('ACCELSIM_ROOT', os.path.join(project_root, 'backend', 'accel-sim', 'gpu-simulator'))
     gpgpusim_root = env.get('GPGPUSIM_ROOT', os.path.join(accel_sim_root, 'gpgpu-sim'))
     gpgpusim_config = env.get('GPGPUSIM_CONFIG', 'gcc-11.4.0/cuda-11080/release')
     ld_library_path = re.sub(rf'{re.escape(gpgpusim_root)}/lib/[0-9]+/(debug|release):', '', ld_library_path)
@@ -130,7 +132,9 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     env['LOG_FILE_NAME'] = log_file_name
     env['LOG_FILE_PATH'] = log_file_path
     
-    subprocess.run("/gainsight/frontend/accel-sim-scripts/run_trace.sh", shell=True, env=env)
+    
+    exec_script = os.path.join(project_root, 'backend', 'python-scripts', 'run_accel_sim.sh')
+    subprocess.run(exec_script, shell=True, env=env)
 
 def run_ncu():
     pass
