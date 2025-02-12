@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os, sys
+import os, sys, re
 import argparse
 from datetime import datetime
 import subprocess
@@ -90,13 +90,14 @@ def run_tracer(program, args, log_config):
         if trace_file.endswith('.trace'):
             os.remove(os.path.join(trace_path, trace_file))
             
-    print(f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernels have been saved to {trace_path}")
+    print(f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
     return trace_path
 
 
 def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
         
-    # Get and set the environment variables    
+    # Get and set the environment variables    ]
+    log_file_name, log_file_path = log_config
     env = os.environ.copy()
     ld_library_path = env.get('LD_LIBRARY_PATH', '')
     accel_sim_root = env.get('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator')
@@ -109,7 +110,7 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     # Set arguments for the simulator
     accel_sim_exec = os.path.join(accel_sim_root, 'bin', 'release', 'accel-sim.out')
     # -trace ${LOG_FILE_PATH}/traces/kernelslist.g
-    trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.g')
+    trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
     gpgpusim_config = os.path.join(gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
     accel_sim_config = os.path.join(accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
     command = [
@@ -168,15 +169,15 @@ if __name__ == "__main__":
     print(f"Log file name: {log_config[0]}")
     print(f"Log file path: {log_config[1]}")
     print("*" * 80 + "\n")
-    print(f"NOTE: Run source /gainsight/backend/accel-sim/gpu-simulator/setup_environment.sh before running the simulator")
+    print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
-    # run_tracer(program, args, log_config)
+    run_tracer(program, args, log_config)
     
     # if cmd_args.sample:
     #     run_sampling(program, args, log_config)
     #     # TODO: do something with the traces
     
-    # run_accel_sim(program, args, log_config, cmd_args.arch)
+    run_accel_sim(program, args, log_config, cmd_args.arch)
     # run_post_processing()
     
