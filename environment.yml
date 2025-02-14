@@ -1,255 +1,116 @@
-name: lt-prof
+name: gainsight
 channels:
-  - pytorch
-  - nvidia/label/cuda-11.8.0
-  - conda-forge
-  - rapidsai
   - defaults
 dependencies:
-  - _libgcc_mutex=0.1=conda_forge
-  - _openmp_mutex=4.5=2_gnu
-  - blas=1.0=openblas
-  - bzip2=1.0.8=h5eee18b_6
-  - ca-certificates=2024.11.26=h06a4308_0
-  - cuda=11.8.0=0
-  - cuda-cccl=11.8.89=0
-  - cuda-command-line-tools=11.8.0=0
-  - cuda-compiler=11.8.0=0
-  - cuda-cudart=11.8.89=0
-  - cuda-cudart-dev=11.8.89=0
-  - cuda-cuobjdump=11.8.86=0
-  - cuda-cupti=11.8.87=0
-  - cuda-cuxxfilt=11.8.86=0
-  - cuda-demo-suite=11.8.86=0
-  - cuda-documentation=11.8.86=0
-  - cuda-driver-dev=11.8.89=0
-  - cuda-gdb=11.8.86=0
-  - cuda-libraries=11.8.0=0
-  - cuda-libraries-dev=11.8.0=0
-  - cuda-memcheck=11.8.86=0
-  - cuda-nsight=11.8.86=0
-  - cuda-nsight-compute=11.8.0=0
-  - cuda-nvcc=11.8.89=0
-  - cuda-nvdisasm=11.8.86=0
-  - cuda-nvml-dev=11.8.86=0
-  - cuda-nvprof=11.8.87=0
-  - cuda-nvprune=11.8.86=0
-  - cuda-nvrtc=11.8.89=0
-  - cuda-nvrtc-dev=11.8.89=0
-  - cuda-nvtx=11.8.86=0
-  - cuda-nvvp=11.8.87=0
-  - cuda-profiler-api=11.8.86=0
-  - cuda-runtime=11.8.0=0
-  - cuda-sanitizer-api=11.8.86=0
-  - cuda-toolkit=11.8.0=0
-  - cuda-tools=11.8.0=0
-  - cuda-visual-tools=11.8.0=0
-  - expat=2.6.3=h6a678d5_0
-  - filelock=3.13.1=py312h06a4308_0
-  - gds-tools=1.4.0.31=0
-  - hupper=1.12.1=pyhd8ed1ab_0
-  - jinja2=3.1.4=py312h06a4308_1
-  - ld_impl_linux-64=2.40=h12ee557_0
-  - libabseil=20240116.2=cxx17_h6a678d5_0
-  - libblas=3.9.0=25_linux64_openblas
-  - libcblas=3.9.0=25_linux64_openblas
-  - libcublas=11.11.3.6=0
-  - libcublas-dev=11.11.3.6=0
-  - libcufft=10.9.0.58=0
-  - libcufft-dev=10.9.0.58=0
-  - libcufile=1.4.0.31=0
-  - libcufile-dev=1.4.0.31=0
-  - libcurand=10.3.0.86=0
-  - libcurand-dev=10.3.0.86=0
-  - libcusolver=11.4.1.48=0
-  - libcusolver-dev=11.4.1.48=0
-  - libcusparse=11.7.5.86=0
-  - libcusparse-dev=11.7.5.86=0
-  - libedit=3.1.20230828=h5eee18b_0
-  - libexpat=2.6.3=h5888daf_0
-  - libffi=3.4.4=h6a678d5_1
-  - libgcc=14.2.0=h77fa898_1
-  - libgcc-ng=14.2.0=h69a702a_1
-  - libgfortran=14.2.0=h69a702a_1
-  - libgfortran5=14.2.0=hd5240d6_1
-  - libgomp=14.2.0=h77fa898_1
-  - liblapack=3.9.0=25_linux64_openblas
-  - libmpdec=4.0.0=h5eee18b_0
-  - libnpp=11.8.0.86=0
-  - libnpp-dev=11.8.0.86=0
-  - libnsl=2.0.1=hd590300_0
-  - libnvjpeg=11.9.0.86=0
-  - libnvjpeg-dev=11.9.0.86=0
-  - libopenblas=0.3.28=pthreads_h94d23a6_1
-  - libprotobuf=4.25.3=hd5b35b9_1
-  - libsqlite=3.47.0=hadc24fc_1
-  - libstdcxx=14.2.0=hc0a3c3a_1
-  - libstdcxx-ng=11.2.0=h1234567_1
-  - libuuid=2.38.1=h0b41bf4_0
-  - libxcrypt=4.4.36=hd590300_1
-  - libzlib=1.3.1=hb9d3cd8_2
-  - mako=1.2.3=py312h06a4308_0
-  - markupsafe=2.1.3=py312h5eee18b_0
-  - mpmath=1.3.0=py312h06a4308_0
-  - ncurses=6.5=he02047a_1
-  - networkx=3.2.1=py312h06a4308_0
-  - nsight-compute=2022.3.0.22=0
-  - ocl-icd=2.3.2=h5eee18b_1
-  - openblas=0.3.28=pthreads_h6ec200e_1
-  - openssl=3.3.2=hb9d3cd8_0
-  - pastedeploy=3.1.0=pyhd8ed1ab_0
-  - plaster=1.0=py_0
-  - plaster_pastedeploy=0.7=py_0
-  - platformdirs=3.10.0=py312h06a4308_0
-  - pyopencl=2024.3=py312h6db610c_1
-  - pyramid=2.0=pyhd3eb1b0_0
-  - python=3.12.7=hc5c86c4_0_cpython
-  - python_abi=3.12=5_cp312
-  - pytools=2024.1.14=pyhd8ed1ab_0
-  - pytorch-cuda=11.8=h7e8668a_6
-  - pyyaml=6.0.2=py312h5eee18b_0
-  - rapids=0.0.1=pyh9f0ad1d_0
-  - readline=8.2=h5eee18b_0
-  - setuptools=72.1.0=py312h06a4308_0
-  - siphash24=1.7=py312h66e93f0_0
-  - sqlite=3.31.1=h7b6447c_0
-  - tk=8.6.13=noxft_h4845f30_101
-  - translationstring=1.4=pyh9f0ad1d_0
-  - venusian=3.1.0=pyhd8ed1ab_0
-  - webob=1.8.7=pyhd3eb1b0_0
-  - xz=5.4.6=h5eee18b_1
-  - yaml=0.2.5=h7b6447c_0
-  - zlib=1.3.1=hb9d3cd8_2
-  - zope=1.0=py312h06a4308_1
-  - zope.deprecation=4.4.0=py_0
-  - zope.interface=7.1.1=py312h5eee18b_0
+  - _libgcc_mutex=0.1
+  - _openmp_mutex=5.1
+  - bzip2=1.0.8
+  - ca-certificates=2024.12.31
+  - expat=2.6.4
+  - ld_impl_linux-64=2.40
+  - libffi=3.4.4
+  - libgcc-ng=11.2.0
+  - libgomp=11.2.0
+  - libstdcxx-ng=11.2.0
+  - libuuid=1.41.5
+  - ncurses=6.4
+  - openssl=3.0.15
+  - pip=25.0
+  - python=3.12.9
+  - readline=8.2
+  - sqlite=3.45.3
+  - tk=8.6.14
+  - wheel=0.45.1
+  - xz=5.4.6
+  - zlib=1.2.13
   - pip:
       - annotated-types==0.7.0
-      - asttokens==3.0.0
-      - attrs==24.3.0
-      - backcall==0.2.0
-      - beautifulsoup4==4.12.3
-      - bleach==6.2.0
-      - blis==1.1.0
-      - cachetools==5.5.0
+      - blis==1.2.0
       - catalogue==2.0.10
-      - certifi==2024.12.14
-      - charset-normalizer==3.4.0
+      - certifi==2022.12.7
+      - charset-normalizer==2.1.1
       - click==8.1.8
       - cloudpathlib==0.20.0
+      - cloudpickle==3.1.1
       - confection==0.1.5
       - contourpy==1.3.1
-      - cubinlinker-cu11==0.3.0.post2
-      - cuda-python==11.8.5.post1
-      - cupy-cuda11x==13.3.0
       - cycler==0.12.1
-      - cymem==2.0.10
-      - decorator==5.1.1
-      - defusedxml==0.7.1
-      - docopt==0.6.2
-      - executing==2.1.0
-      - fastjsonschema==2.21.1
-      - fastrlock==0.8.2
-      - fonttools==4.55.0
-      - fsspec==2024.10.0
-      - idna==3.10
-      - ipython==8.12.3
-      - jedi==0.19.2
-      - jsonschema==4.23.0
-      - jsonschema-specifications==2024.10.1
-      - jupyter-client==8.6.3
-      - jupyter-core==5.7.2
-      - jupyterlab-pygments==0.3.0
-      - kiwisolver==1.4.7
+      - cymem==2.0.11
+      - filelock==3.13.1
+      - fonttools==4.56.0
+      - fsspec==2024.6.1
+      - gym==0.26.2
+      - gym-notices==0.0.8
+      - idna==3.4
+      - jinja2==3.1.4
+      - joblib==1.4.2
+      - kaleido==0.2.1
+      - kiwisolver==1.4.8
       - langcodes==3.5.0
       - language-data==1.3.0
-      - libcudf-cu11==24.12.0
-      - libkvikio-cu11==24.12.1
-      - llvmlite==0.43.0
+      - lmdb==1.6.2
       - marisa-trie==1.2.1
       - markdown-it-py==3.0.0
-      - matplotlib==3.9.2
-      - matplotlib-inline==0.1.7
+      - markupsafe==3.0.2
+      - matplotlib==3.10.0
       - mdurl==0.1.2
-      - mistune==3.0.2
-      - murmurhash==1.0.11
-      - nbclient==0.10.2
-      - nbconvert==7.16.4
-      - nbformat==5.10.4
-      - numba==0.60.0
-      - numpy==2.0.2
+      - mpmath==1.3.0
+      - murmurhash==1.0.12
+      - narwhals==1.26.0
+      - networkx==3.3
+      - numpy==2.1.2
       - nvidia-cublas-cu11==11.11.3.6
       - nvidia-cuda-cupti-cu11==11.8.87
       - nvidia-cuda-nvrtc-cu11==11.8.89
       - nvidia-cuda-runtime-cu11==11.8.89
-      - nvidia-cudnn-cu11==9.1.0.70
+      - nvidia-cudnn-cu11==8.7.0.84
       - nvidia-cufft-cu11==10.9.0.58
       - nvidia-curand-cu11==10.3.0.86
       - nvidia-cusolver-cu11==11.4.1.48
       - nvidia-cusparse-cu11==11.7.5.86
-      - nvidia-nccl-cu11==2.21.5
-      - nvidia-nvcomp-cu11==4.1.0.6
+      - nvidia-nccl-cu11==2.19.3
       - nvidia-nvtx-cu11==11.8.86
-      - nvtx==0.2.10
       - packaging==24.2
-      - pandas==2.2.2
-      - pandocfilters==1.5.1
-      - parso==0.8.4
-      - pexpect==4.9.0
-      - pickleshare==0.7.5
+      - pandas==2.1.4
       - pillow==11.0.0
-      - pip==24.3.1
-      - pipreqs==0.5.0
-      - plotly==5.24.1
-      - portalocker==3.0.0
+      - plotly==6.0.0
+      - portalocker==3.1.1
       - preshed==3.0.9
-      - prompt-toolkit==3.0.48
       - psutil==6.1.1
-      - ptxcompiler-cu11==0.8.1.post2
-      - ptyprocess==0.7.0
-      - pure-eval==0.2.3
-      - pyarrow==17.0.0
-      - pydantic==2.10.4
+      - pydantic==2.10.6
       - pydantic-core==2.27.2
-      - pygments==2.18.0
-      - pyparsing==3.2.0
+      - pygame==2.6.1
+      - pygments==2.19.1
+      - pyparsing==3.2.1
       - python-dateutil==2.9.0.post0
-      - pytz==2024.2
-      - pyzmq==26.2.0
-      - referencing==0.35.1
-      - requests==2.32.3
+      - pytz==2025.1
+      - pyyaml==6.0.2
+      - requests==2.28.1
       - rich==13.9.4
-      - rmm-cu11==24.10.0
-      - rpds-py==0.22.3
+      - scikit-learn==1.6.1
+      - scipy==1.11.2
       - seaborn==0.13.2
+      - setuptools==75.8.0
       - shellingham==1.5.4
-      - six==1.16.0
+      - six==1.17.0
       - smart-open==7.1.0
-      - soupsieve==2.6
-      - spacy==3.8.3
+      - spacy==3.8.4
       - spacy-legacy==3.0.12
       - spacy-loggers==1.0.5
-      - srsly==2.5.0
-      - stack-data==0.6.3
+      - srsly==2.5.1
       - sympy==1.13.1
-      - tenacity==9.0.0
-      - thinc==8.3.3
-      - tinycss2==1.4.0
-      - torch==2.5.1+cu118
-      - torchaudio==2.5.1+cu118
-      - torchvision==0.20.1+cu118
-      - tornado==6.4.2
+      - thinc==8.3.4
+      - threadpoolctl==3.5.0
+      - torch==2.2.0+cu118
+      - torchaudio==2.2.0+cu118
+      - torchdata==0.7.1
+      - torchtext==0.16.2+cpu
+      - torchvision==0.17.0+cu118
       - tqdm==4.67.1
-      - traitlets==5.14.3
-      - triton==3.1.0
       - typer==0.15.1
       - typing-extensions==4.12.2
-      - tzdata==2024.2
-      - urllib3==2.3.0
+      - tzdata==2025.1
+      - urllib3==1.26.13
       - wasabi==1.1.3
-      - wcwidth==0.2.13
       - weasel==0.4.1
-      - webencodings==0.5.1
-      - wheel==0.45.1
-      - wrapt==1.17.0
-      - yarg==0.1.9
+      - wrapt==1.17.2
