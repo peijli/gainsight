@@ -1,0 +1,62 @@
+[
+    {
+        "write_freq": 6.80E+07,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 5000
+    },
+    {
+        "write_freq": 1.63E+08,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 500
+    },
+    {
+        "write_freq": 2.77E+08,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 50
+    },
+    {
+        "write_freq": 4.89E+08,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 5
+    },
+    {
+        "write_freq": 7.09E+08,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 0.5
+    },
+    {
+        "write_freq": 9.60E+08,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 0.05
+    },
+    {
+        "write_freq": 1.23E+09,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 0.005
+    },
+    {
+        "write_freq": 1.56E+09,
+        "hybrid_retention": 1.03E-05,
+        "oxide_retention": 5.00E-04
+    },
+    {
+        "write_freq": 1.87E+09,
+        "hybrid_retention": 9.80E-06,
+        "oxide_retention": 5.00E-05
+    },
+    {
+        "write_freq": 2.12E+09,
+        "hybrid_retention": 6.80E-06,
+        "oxide_retention": 5.00E-06
+    },
+    {
+        "write_freq": 2.39E+09,
+        "hybrid_retention": 1.68E-06,
+        "oxide_retention": 5.00E-07
+    },
+    {
+        "write_freq": 1.96E+09,
+        "hybrid_retention": 9.22E-06,
+        "oxide_retention": 2.18E-05
+    }
+]
