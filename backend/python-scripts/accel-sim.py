@@ -25,6 +25,9 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--sample", help="Run the program with kernel sampling", action="store_true", default=False)
     parser.add_argument("--arch", help="The architecture to simulate", type=str, default="SM89_RTX4090")
+    parser.add_argument("--delete", help="Delete the traces directory before running the tracer", action="store_true", default=False)
+    parser.add_argument("--verbose", help="Store verbose output from Accel-Sim", action="store_true", default=False)
+    parser.add_argument("--histogram", help="Plot histograms of the simulation results", action="store_true", default=False)
     parser.add_argument("program", help="The program to profile", type=str)
     parser.add_argument("args", help="Arguments to pass to the program", type=str, nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -54,7 +57,7 @@ def get_output_names(program):
     return log_config
 
 
-def run_tracer(program, args, log_config):
+def run_tracer(program, args, log_config, delete=True):
     """Run the NVBit tracer on the program to generate SASS traces.
 
     Args:
@@ -71,11 +74,17 @@ def run_tracer(program, args, log_config):
     
     # Clear the traces directory
     if os.path.exists(trace_path):
-        for root, dirs, files in os.walk(trace_path, topdown=False):
-            for name in files:
-                os.remove(os.path.join(root, name))
-            for name in dirs:
-                os.rmdir(os.path.join(root, name))
+        if delete:
+            for root, dirs, files in os.walk(trace_path, topdown=False):
+                for name in files:
+                    os.remove(os.path.join(root, name))
+                for name in dirs:
+                    os.rmdir(os.path.join(root, name))
+        # look for trace_path/kernelslist.g
+        elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
+            print(f"Traces from {program} have already been generated and saved to {trace_path}")
+            return trace_path
+        
     os.makedirs(trace_path, exist_ok=True)
     
     # Run the tracer
@@ -98,7 +107,7 @@ def run_tracer(program, args, log_config):
     return trace_path
 
 
-def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
+def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False):
         
     # Get and set the environment variables    ]
     log_file_name, log_file_path = log_config
@@ -131,9 +140,12 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090"):
     env['CMD_STR'] = cmd_str
     env['LOG_FILE_NAME'] = log_file_name
     env['LOG_FILE_PATH'] = log_file_path
+    if verbose:
+        env['VERBOSE'] = '1'
     
-    
-    exec_script = os.path.join(project_root, 'backend', 'python-scripts', 'run_accel_sim.sh')
+    # Execute run_accel_sim.sh from current directory
+    # exec_script = os.path.join(project_root, 'backend', 'python-scripts', 'run_accel_sim.sh')
+    exec_script = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'run_accel_sim.sh')
     subprocess.run(exec_script, shell=True, env=env)
 
 def run_ncu():
@@ -148,12 +160,16 @@ def run_sampling(program, args, log_config):
     return trace_path
     
 
-def run_post_processing(log_config):
+def run_post_processing(log_config, histograms=False):
     cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
     parser = SimulationParser(cache_log_path)
     parser.parse_log_file()
     parser.to_csv()
-    parser.plot_histograms()
+    if histograms:
+        # Print to stderr
+        print(f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
+        print(f"Use Ctrl+Z to stop the program and check the histograms in {log_config[1]}.", file=sys.stderr)
+        parser.plot_histograms()
     return
 
     
@@ -186,11 +202,11 @@ if __name__ == "__main__":
     print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
-    run_tracer(program, args, log_config)
+    run_tracer(program, args, log_config, cmd_args.delete)
     
     if cmd_args.sample:
         run_sampling(program, args, log_config)
     
-    run_accel_sim(program, args, log_config, cmd_args.arch)
-    run_post_processing(log_config)
+    run_accel_sim(program, args, log_config, cmd_args.arch, cmd_args.verbose)
+    run_post_processing(log_config, cmd_args.histogram)
     

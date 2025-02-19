@@ -11,10 +11,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-echo "Please run this script using the source command"
-echo "Please run this script in the project root directory"
-echo "Please make sure that the conda environment is already installed"
-echo "Otherwise, run conda env create -f environment.yml"
+########################################################################
+# This script is DEPRECATED for production use. It is only used for
+# development purposes. Please use the provided Docker container for
+# production use.
+########################################################################
 
 # Get the current directory
 export PROJECT_ROOT=$(pwd)
@@ -22,10 +23,6 @@ echo "PROJECT_ROOT: $PROJECT_ROOT"
 
 # Load conda, assuming it is already installed
 conda activate lt-prof
-
-# Manually install cuDNN
-# python3 -m pip install --upgrade pip wheel
-# python3 -m pip install nvidia-cudnn-cu11
 
 # Backup system path
 export SYSTEM_PATH=$PATH
@@ -73,5 +70,3 @@ echo "Run source $GPGPU_SIM/setup_environment for GPGPU-Sim"
 echo "Run source $PROJECT_ROOT/backend/accel-sim/gpu-simulator/setup_environment.sh for Accel-Sim"
 
 export PYTHONPATH=$CONDA_PREFIX/nsight-compute/2022.3.0/extras/python:$PYTHONPATH
-
-#~/gpgpu-sim/gpgpu-sim_simulations/benchmarks/bin/11.8/release
