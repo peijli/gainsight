@@ -11,6 +11,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# TODO: Thre may be further tweaks to the lifetime defition
+# But the current script is good enough for now
+
 import sys
 import os
 import time
@@ -24,12 +27,25 @@ import argparse
 import re
 
 
-def group_log_by_kernel(log_file_path: str):
+def find_and_append(kernels, current_index, key, line, dtype=int):
+    # if "gpu_sim_cycle" in line:
+    #     m = re.search(r"gpu_sim_cycle = (\d+)", line)
+    #     if m:
+    #         kernels[current_index]["gpu_sim_cycle"] = int(m.group(1))
+    if key in line:
+        num = dtype(line.split("=")[1].strip())
+        kernels[current_index][key] = num
+
+def read_cache_log(log_file_path: str, basename: str = None):
     """Read all lines from the log file and group them by kernel name and ID."""
-    with open(log_file_path, 'r') as f:
+
+    # Read cache log file
+    log_file = os.path.join(log_file_path, basename + ".cache.log")
+    print(f"Reading log file: {log_file}")
+    with open(log_file, 'r') as f:
         lines = f.readlines()
     # groups = {}
-    groups = []
+    kernels = []
     # current_key = None
     current_index = -1
     for line in lines:
@@ -38,40 +54,63 @@ def group_log_by_kernel(log_file_path: str):
             if m:
                 current_index += 1
                 print(f"Found kernel: {m.group(1)} (ID: {m.group(2)})")
-                groups.append({
+                kernels.append({
                     "kernel_name": m.group(1),
                     "kernel_id": m.group(2),
                     "lines": []
                 })
         else:
             if current_index >= 0:
-                groups[current_index]["lines"].append(line)
-    return groups
+                kernels[current_index]["lines"].append(line)
+    
+    # Read report log file
+    report_file = os.path.join(log_file_path, basename + ".log")
+    current_index = -1
+    print(f"Reading log file: {report_file}")
+    with open(report_file, 'r') as f:
+        lines = f.readlines()
+
+    for line in lines:
+        if "launching kernel name" in line:
+            m = re.search(r"launching kernel name: (\S+) uid: (\d+)", line)
+            if m:
+                current_index += 1
+        
+        find_and_append(kernels, current_index, "gpu_sim_cycle", line, int)
+        find_and_append(kernels, current_index, "gpu_tot_sim_cycle", line, int)
+        find_and_append(kernels, current_index, "gpu_sim_insn", line, int)
+        find_and_append(kernels, current_index, "gpu_tot_sim_insn", line, int)
+        find_and_append(kernels, current_index, "gpu_ipc", line, float)
+
+        if "GPGPU-Sim: Reconfigure L1 cache to" in line:
+            m = re.search(r"Reconfigure L1 cache to (\S+)", line)
+            if m:
+                kernels[current_index]["l1_config"] = m.group(1)
+    
+    return kernels
 
 
 class SimulationParser:
-    def __init__(self, kernel_name: str, kernel_id: str, log_lines: list, log_file_full: str):
+    def __init__(self, kernel: dict, log_file_path: str, log_file_base: str):
         # Constants
         self.GPU_FREQ = 2235  # Freq in MHz for Ada Lovelace GPUs
         # Time in ns for one cycle
         self.CYCLE_TIME = 1e9 / (self.GPU_FREQ * 1e6)
-        # Determine log path
-        if 'PROJECT_ROOT' in os.environ:
-            self.LOG_PATH = os.path.join(os.environ['PROJECT_ROOT'], 'logs')
-        else:
-            raise ValueError("PROJECT_ROOT environment variable not set.")
-        base_log = os.path.basename(log_file_full)
-        parent_dir = os.path.dirname(log_file_full)
-        if parent_dir:
-            self.LOG_PATH = parent_dir
-        self.log_file = base_log
+
+        self.log_path = log_file_path
+        self.log_file = log_file_base
 
         # Kernel identifiers
-        self.kernel_name = kernel_name
-        self.kernel_id = kernel_id
+        self.kernel_name = kernel["kernel_name"]
+        self.kernel_id = kernel["kernel_id"]
+        self.sim_cycles = kernel["gpu_sim_cycle"]
+        self.sim_insn = kernel["gpu_sim_insn"]
+        self.ipc = kernel["gpu_ipc"]
+        self.total_sim_cycles = kernel["gpu_tot_sim_cycle"]
+        self.total_sim_insn = kernel["gpu_tot_sim_insn"]
 
         # Log lines for this kernel
-        self.log_lines = log_lines
+        self.log_lines = kernel["lines"]
 
         # Data structures for cache lifetimes
         self.l1_cache_dict = {}
@@ -82,7 +121,6 @@ class SimulationParser:
         self.l2_lifetime_ns = np.array([], dtype=np.float64)
 
         # Counters for instructions
-        # TODO: separate L1 and L2 counts
         self.l1_load_count = 0
         self.l1_store_count = 0
         self.l2_load_count = 0
@@ -95,36 +133,51 @@ class SimulationParser:
 
     def process_line(self, line: str):
         # Process L1 cache lines
+        # GPGPU-Sim Cycle 11097: Load instr from L1D cache at SM 0 bank 3 addr 2d61c4e0 status 2
         if "L1D cache at SM" in line:
+            # Get the number after "status" to determine if it's a hit or miss
             status = int(line.split("status ")[1].split()[0])
             if status >= 3:
                 return
-            cycle = self.process_cycle(line)
+            # Get the cycle number
+            cycle = int(line.split("Cycle ")[1].split()[0].strip(":"))
+            # Get the address after "addr" and convert to decimal int
             address = int(line.split("addr ")[1].split()[0], 16)
+
             if status == 2:  # Miss
+                # Look up the address in the cache dictionary
                 if address not in self.l1_cache_dict:
+                    # Create a new entry with the current cycle and None for the end cycle
                     self.l1_cache_dict[address] = [cycle, None]
                 else:
+                    # If the end cycle is not None, calculate the lifetime and append to the list
                     if self.l1_cache_dict[address][1] is not None:
                         self.l1_lifetime_cycles.append(
                             self.l1_cache_dict[address][1] - self.l1_cache_dict[address][0])
+                        # Reset the end cycle to None
                         self.l1_cache_dict[address][1] = None
+                    # Update the start cycle to the current cycle
                     self.l1_cache_dict[address][0] = cycle
+            
             else:  # Hit
                 if address not in self.l1_cache_dict:
                     self.l1_cache_dict[address] = [0, cycle]
                 else:
                     self.l1_cache_dict[address][1] = cycle
+           
+            # Process the instruction type
             if "Store" in line:
                 self.l1_store_count += 1
             elif "Load" in line:
                 self.l1_load_count += 1
+
         # Process L2 cache lines
         elif "L2 Address" in line:
+            # GPGPU-Sim Cycle 12969: MEMORY_SUBPARTITION_UNIT -  2 - Store Request to L2 Address=71082d62bb60, status=0
             status = int(line.split("status=")[1].split()[0])
             if status >= 3:
                 return
-            cycle = self.process_cycle(line)
+            cycle = int(line.split("Cycle ")[1].split()[0].strip(":"))
             address = int(line.split("Address=")[1].split(",")[0], 16)
             if status == 2:  # Miss
                 if address not in self.l2_cache_dict:
@@ -140,6 +193,8 @@ class SimulationParser:
                     self.l2_cache_dict[address] = [0, cycle]
                 else:
                     self.l2_cache_dict[address][1] = cycle
+            
+            # Process the instruction type
             if "Load" in line:
                 self.l2_load_count += 1
             elif "Store" in line:
@@ -150,11 +205,21 @@ class SimulationParser:
             self.process_line(line)
         # Process any remaining cache entries
         for address, cycles in self.l1_cache_dict.items():
-            if cycles[0] is not None and cycles[1] is not None:
-                self.l1_lifetime_cycles.append(cycles[1] - cycles[0])
+            if cycles[0] is not None:
+                if cycles[1] is not None:
+                    self.l1_lifetime_cycles.append(
+                        cycles[1] - cycles[0])
+                else:
+                    self.l1_lifetime_cycles.append(
+                        self.total_sim_cycles - cycles[0])
         for address, cycles in self.l2_cache_dict.items():
-            if cycles[0] is not None and cycles[1] is not None:
-                self.l2_lifetime_cycles.append(cycles[1] - cycles[0])
+            if cycles[0] is not None:
+                if cycles[1] is not None:
+                    self.l2_lifetime_cycles.append(
+                        cycles[1] - cycles[0])
+                else:
+                    self.l2_lifetime_cycles.append(
+                        self.total_sim_cycles - cycles[0])
         self.l1_lifetime_cycles = np.array(self.l1_lifetime_cycles)
         self.l2_lifetime_cycles = np.array(self.l2_lifetime_cycles)
         self.l1_lifetime_ns = self.CYCLE_TIME * self.l1_lifetime_cycles
@@ -167,13 +232,22 @@ class SimulationParser:
             f"Built L2 Lifetime DataFrame with {len(self.l2_lifetime_cycles)} entries.")
 
     def get_instruction_stats(self):
-        # total = self.load_count + self.store_count
-        l1_total = self.l1_load_count + self.l1_store_count
-        l2_total = self.l2_load_count + self.l2_store_count
-        l1_load_freq = self.l1_load_count / l1_total if l1_total > 0 else 0
-        l1_store_freq = self.l1_store_count / l1_total if l1_total > 0 else 0
-        l2_load_freq = self.l2_load_count / l2_total if l2_total > 0 else 0
-        l2_store_freq = self.l2_store_count / l2_total if l2_total > 0 else 0
+        if self.sim_cycles > 0:
+            sim_time = self.sim_cycles * self.CYCLE_TIME
+            l1_load_freq = self.l1_load_count / sim_time
+            l1_store_freq = self.l1_store_count / sim_time
+            l2_load_freq = self.l2_load_count / sim_time
+            l2_store_freq = self.l2_store_count / sim_time
+            load_freq = (self.l1_load_count + self.l2_load_count) / sim_time
+            store_freq = (self.l1_store_count + self.l2_store_count) / sim_time
+        else:
+            l1_load_freq = 0
+            l1_store_freq = 0
+            l2_load_freq = 0
+            l2_store_freq = 0
+            load_freq = 0
+            store_freq = 0
+
         return {
             'kernel_name': self.kernel_name,
             'kernel_id': self.kernel_id,
@@ -187,8 +261,8 @@ class SimulationParser:
             'l2_store_frequency': l2_store_freq,
             'load_count': self.l1_load_count + self.l2_load_count,
             'store_count': self.l1_store_count + self.l2_store_count,
-            'load_frequency': (self.l1_load_count + self.l2_load_count) / (l1_total + l2_total) if (l1_total + l2_total) > 0 else 0,
-            'store_frequency': (self.l1_store_count + self.l2_store_count) / (l1_total + l2_total) if (l1_total + l2_total) > 0 else 0
+            'load_frequency': load_freq,
+            'store_frequency': store_freq
         }
 
     def plot_histograms(self, time_unit: bool = True, bins: int = 50):
@@ -198,14 +272,14 @@ class SimulationParser:
             plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (ns)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.LOG_PATH,
+            plt.savefig(os.path.join(self.log_path,
                         f"{base_name}.l1_lifetime_hist.png"))
         else:
             sns.histplot(self.l1_lifetime_cycles, bins=bins, kde=True)
             plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.LOG_PATH,
+            plt.savefig(os.path.join(self.log_path,
                         f"{base_name}.l1_lifetime_hist_cycles.png"))
         plt.clf()
         if time_unit:
@@ -213,35 +287,72 @@ class SimulationParser:
             plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (ns)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.LOG_PATH,
+            plt.savefig(os.path.join(self.log_path,
                         f"{base_name}.l2_lifetime_hist.png"))
         else:
             sns.histplot(self.l2_lifetime_cycles, bins=bins, kde=True)
             plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.LOG_PATH,
+            plt.savefig(os.path.join(self.log_path,
                         f"{base_name}.l2_lifetime_hist_cycles.png"))
         plt.clf()
         print(
-            f"Histograms for kernel {self.kernel_name} saved to: {self.LOG_PATH}")
+            f"Histograms for kernel {self.kernel_name} saved to: {self.log_path}")
 
-    def to_csv(self):
-        base_name = f"{os.path.splitext(self.log_file)[0]}_{self.kernel_name}_{self.kernel_id}"
+    def fine_grained_df(self):
+        """Dump the cache line-level data to CSV files."""
         l1_df = pd.DataFrame({
+            "kernel_id": self.kernel_id,
+            "kernel_name": self.kernel_name,
             "lifetime_cycles": self.l1_lifetime_cycles,
             "lifetime_ns": self.l1_lifetime_ns
         })
         l2_df = pd.DataFrame({
+            "kernel_id": self.kernel_id,
+            "kernel_name": self.kernel_name,
             "lifetime_cycles": self.l2_lifetime_cycles,
             "lifetime_ns": self.l2_lifetime_ns
         })
-        l1_csv = os.path.join(self.LOG_PATH, f"{base_name}.l1_lifetime.csv")
-        l2_csv = os.path.join(self.LOG_PATH, f"{base_name}.l2_lifetime.csv")
-        l1_df.to_csv(l1_csv, index=False)
-        l2_df.to_csv(l2_csv, index=False)
-        print(
-            f"CSV files for kernel {self.kernel_name} saved to: {self.LOG_PATH}")
+        return l1_df, l2_df
+
+    def coarse_grained_dict(self):
+        """Dump the kernel-level cache lifetime data to CSV files."""
+        # calculate the mean, median, and 90% percentile of the cache lifetimes
+        l1_mean = np.mean(self.l1_lifetime_ns)
+        l1_median = np.median(self.l1_lifetime_ns)
+        l1_90 = np.percentile(self.l1_lifetime_ns, 90)
+        l2_mean = np.mean(self.l2_lifetime_ns)
+        l2_median = np.median(self.l2_lifetime_ns)
+        l2_90 = np.percentile(self.l2_lifetime_ns, 90)
+        stats = self.get_instruction_stats()
+        return {
+            "kernel_id": self.kernel_id,
+            "kernel_name": self.kernel_name,
+            "l1_mean": l1_mean,
+            "l1_median": l1_median,
+            "l1_90": l1_90,
+            "l2_mean": l2_mean,
+            "l2_median": l2_median,
+            "l2_90": l2_90,
+            "l1_load_count": stats["l1_load_count"],
+            "l1_store_count": stats["l1_store_count"],
+            "l2_load_count": stats["l2_load_count"],
+            "l2_store_count": stats["l2_store_count"],
+            "load_count": stats["load_count"],
+            "store_count": stats["store_count"],
+            "l1_load_frequency": stats["l1_load_frequency"],
+            "l1_store_frequency": stats["l1_store_frequency"],
+            "l2_load_frequency": stats["l2_load_frequency"],
+            "l2_store_frequency": stats["l2_store_frequency"],
+            "load_frequency": stats["load_frequency"],
+            "store_frequency": stats["store_frequency"],
+            "sim_cycles": self.sim_cycles,
+        }
+        # coarse_csv = os.path.join(self.log_path, f"{self.log_file}.csv")
+        # coarse_grain.to_csv(coarse_csv, index=False)
+        # print(
+        #     f"Coarse-grained CSV file for kernel {self.kernel_name} saved to: {self.log_path}")
 
 
 def parse_arguments():
@@ -255,9 +366,8 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def main():
-    args = parse_arguments()
-    groups = group_log_by_kernel(args.log_file)
+def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
+    groups = read_cache_log(log_file_path, log_file_base)
     overall_load = 0
     overall_store = 0
     kernels = []
@@ -266,36 +376,41 @@ def main():
     if len(groups) == 0:
         print("No kernels found in log file. Exiting.")
         sys.exit(1)
+
+    coarse_grain_stats = []
+    l1_fine_grain_df = pd.DataFrame()
+    l2_fine_grain_df = pd.DataFrame()
     
     for kernel in groups:
         kernel_name = kernel["kernel_name"]
         kernel_id = kernel["kernel_id"]
         lines = kernel["lines"]
-        parser_instance = SimulationParser(
-            kernel_name, kernel_id, lines, args.log_file)
+        parser_instance = SimulationParser(kernel, log_file_path, log_file_base)
         parser_instance.parse_log_file()
-        parser_instance.to_csv()
-        if args.histogram:
+        l1_df, l2_df = parser_instance.fine_grained_df()
+        # Concatenate the fine-grained dataframes
+        l1_fine_grain_df = pd.concat([l1_fine_grain_df, l1_df])
+        l2_fine_grain_df = pd.concat([l2_fine_grain_df, l2_df])
+        coarse_grain_stats.append(parser_instance.coarse_grained_dict())
+        if histogram:
             parser_instance.plot_histograms()
-        stats = parser_instance.get_instruction_stats()
-        # print(f"Kernel {stats['kernel_name']} (ID: {stats['kernel_id']}) - Load Count: {stats['load_count']}, Store Count: {stats['store_count']}, Load Frequency: {stats['load_frequency']:.2f}, Store Frequency: {stats['store_frequency']:.2f}")
-        print(f"Kernel {stats['kernel_id']} ({stats['kernel_name']}) -" +
-              f"L1 Load Frequency: {stats['load_frequency']:.2f}, L1 Store Frequency: {stats['store_frequency']:.2f} " +
-              f"L2 Load Frequency: {stats['load_frequency']:.2f}, L2 Store Frequency: {stats['store_frequency']:.2f} "
-        )
-        overall_load += stats['load_count']
-        overall_store += stats['store_count']
-        kernels.append(stats)
 
-    total_instr = overall_load + overall_store
-    overall_load_freq = overall_load / total_instr if total_instr > 0 else 0
-    overall_store_freq = overall_store / total_instr if total_instr > 0 else 0
-    print("\nOverall Program Statistics:")
-    print(f"Total Load Instructions: {overall_load}")
-    print(f"Total Store Instructions: {overall_store}")
-    print(f"Overall Load Frequency: {overall_load_freq:.2f}")
-    print(f"Overall Store Frequency: {overall_store_freq:.2f}")
-
+    coarse_grain_df = pd.DataFrame(coarse_grain_stats)
+    coarse_csv = os.path.join(log_file_path, f"{log_file_base}.csv")
+    coarse_grain_df.to_csv(coarse_csv, index=False)
+    print(
+        f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
+    l1_csv = os.path.join(log_file_path, f"{log_file_base}.l1_lifetime.csv")
+    l2_csv = os.path.join(log_file_path, f"{log_file_base}.l2_lifetime.csv")
+    l1_fine_grain_df.to_csv(l1_csv, index=False)
+    l2_fine_grain_df.to_csv(l2_csv, index=False)
+    print(
+        f"Fine-grained CSV files for all kernels saved to: {log_file_path}")
+    print("All kernels processed successfully.")
 
 if __name__ == "__main__":
-    main()
+    args = parse_arguments()
+    log_file_base = os.path.basename(args.log_file).split(".")[0]
+    log_file_path = os.path.dirname(args.log_file)
+    print(f"Reading log file: {log_file_base} from {log_file_path}")
+    run_parser(log_file_path, log_file_base, args.histogram)

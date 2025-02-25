@@ -25,5 +25,5 @@ if [ -n "$VERBOSE" ]; then
 else
     stdbuf -oL -eL $CMD_STR | \
     tee >(grep -E "L1|L2|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.cache.log) | \
-    tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.log)
+    tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command|gpu_sim_cycle|gpu_sim_insn|gpu_ipc|gpu_tot_sim_cycle|gpu_tot_sim_insn|gpu_total_sim_rate|kernel_name" > $LOG_FILE_PATH/$LOG_FILE_NAME.log)
 fi

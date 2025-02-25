@@ -15,7 +15,7 @@
 import os, sys, re
 import argparse, shlex
 from datetime import datetime
-from simulation_parser import SimulationParser
+from simulation_parser import SimulationParser, run_parser
 from launch_ncu import NsightNVBitRunner
 from pks import PrincipalKernelSelector
 import subprocess
@@ -53,8 +53,7 @@ def get_output_names(program):
     # Create a directory to store the logs
     log_file_path = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
     os.makedirs(log_file_path, exist_ok=True)
-    log_config = (log_file_name, log_file_path)
-    return log_config
+    return (log_file_name, log_file_path)
 
 
 def run_tracer(program, args, log_config, delete=True):
@@ -160,16 +159,13 @@ def run_sampling(program, args, log_config):
     return trace_path
     
 
-def run_post_processing(log_config, histograms=False):
+def run_post_processing(log_config, histogram=False):
     cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
-    parser = SimulationParser(cache_log_path)
-    parser.parse_log_file()
-    parser.to_csv()
-    if histograms:
+    if histogram:
         # Print to stderr
         print(f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
         print(f"Use Ctrl+Z to stop the program and check the histograms in {log_config[1]}.", file=sys.stderr)
-        parser.plot_histograms()
+    run_parser(log_config[1], log_config[0], histogram)
     return
 
     
