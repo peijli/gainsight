@@ -12,24 +12,66 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os, sys, re
-import argparse, shlex
+"""
+Module for accelerating simulation profiling.
+
+This module parses arguments, runs the NVBit tracer, accelerator simulator,
+and post-processes simulation traces.
+"""
+import os
+import sys
+import re
+import argparse
+import shlex
 from datetime import datetime
+import subprocess
+
+# Local imports
 from simulation_parser import SimulationParser, run_parser
 from launch_ncu import NsightNVBitRunner
 from pks import PrincipalKernelSelector
-import subprocess
+
 
 def parse_args():
     # echo "Usage: ./generate_traces.sh [--sample] <program> <args>"
     parser = argparse.ArgumentParser()
-    parser.add_argument("--sample", help="Run the program with kernel sampling", action="store_true", default=False)
-    parser.add_argument("--arch", help="The architecture to simulate", type=str, default="SM89_RTX4090")
-    parser.add_argument("--delete", help="Delete the traces directory before running the tracer", action="store_true", default=False)
-    parser.add_argument("--verbose", help="Store verbose output from Accel-Sim", action="store_true", default=False)
-    parser.add_argument("--histogram", help="Plot histograms of the simulation results", action="store_true", default=False)
+    parser.add_argument(
+        "--sample",
+        help="Run the program with kernel sampling",
+        action="store_true",
+        default=False
+    )
+    parser.add_argument(
+        "--arch",
+        help="The architecture to simulate",
+        type=str,
+        default="SM89_RTX4090"
+    )
+    parser.add_argument(
+        "--delete",
+        help="Delete the traces directory before running the tracer",
+        action="store_true",
+        default=False
+    )
+    parser.add_argument(
+        "--verbose",
+        help="Store verbose output from Accel-Sim",
+        action="store_true",
+        default=False
+    )
+    parser.add_argument(
+        "--histogram",
+        help="Plot histograms of the simulation results",
+        action="store_true",
+        default=False
+    )
     parser.add_argument("program", help="The program to profile", type=str)
-    parser.add_argument("args", help="Arguments to pass to the program", type=str, nargs=argparse.REMAINDER)
+    parser.add_argument(
+        "args",
+        help="Arguments to pass to the program",
+        type=str,
+        nargs=argparse.REMAINDER
+    )
     args = parser.parse_args()
     return args
 
@@ -51,7 +93,8 @@ def get_output_names(program):
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     log_file_name = f"{basename}_{timestamp}"
     # Create a directory to store the logs
-    log_file_path = os.path.join(os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
+    log_file_path = os.path.join(
+        os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
     os.makedirs(log_file_path, exist_ok=True)
     return (log_file_name, log_file_path)
 
@@ -69,8 +112,9 @@ def run_tracer(program, args, log_config, delete=True):
     """
     trace_path = os.path.join(log_config[1], 'traces')
     project_root = os.getenv('PROJECT_ROOT', '/gainsight')
-    tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
-    
+    tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
+        project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
+
     # Clear the traces directory
     if os.path.exists(trace_path):
         if delete:
@@ -81,50 +125,59 @@ def run_tracer(program, args, log_config, delete=True):
                     os.rmdir(os.path.join(root, name))
         # look for trace_path/kernelslist.g
         elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
-            print(f"Traces from {program} have already been generated and saved to {trace_path}")
+            print(
+                f"Traces from {program} have already been generated and saved to {trace_path}")
             return trace_path
-        
+
     os.makedirs(trace_path, exist_ok=True)
-    
+
     # Run the tracer
     env = os.environ.copy()
     env['CUDA_INJECTION64_PATH'] = os.path.join(tracer_tool_path, 'tracer_tool.so')
     subprocess.run([program] + args, cwd=log_config[1], env=env)
-    
+
     # Process the traces
     subprocess.run([
-        os.path.join(tracer_tool_path, 'traces-processing', 'post-traces-processing'),
+        os.path.join(tracer_tool_path, 'traces-processing',
+                     'post-traces-processing'),
         os.path.join(trace_path, 'kernelslist')
     ])
-    
+
     # Delete the .trace files to save space
     for trace_file in os.listdir(trace_path):
         if trace_file.endswith('.trace'):
             os.remove(os.path.join(trace_path, trace_file))
-            
-    print(f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
+
+    print(
+        f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
     return trace_path
 
 
 def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False):
-        
-    # Get and set the environment variables    ]
+    # Get and set the environment variables
     log_file_name, log_file_path = log_config
     env = os.environ.copy()
     project_root = os.getenv('PROJECT_ROOT', '/gainsight')
     ld_library_path = env.get('LD_LIBRARY_PATH', '')
-    accel_sim_root = env.get('ACCELSIM_ROOT', os.path.join(project_root, 'backend', 'accel-sim', 'gpu-simulator'))
-    gpgpusim_root = env.get('GPGPUSIM_ROOT', os.path.join(accel_sim_root, 'gpgpu-sim'))
-    gpgpusim_config = env.get('GPGPUSIM_CONFIG', 'gcc-11.4.0/cuda-11080/release')
-    ld_library_path = re.sub(rf'{re.escape(gpgpusim_root)}/lib/[0-9]+/(debug|release):', '', ld_library_path)
+    accel_sim_root = env.get('ACCELSIM_ROOT', os.path.join(
+        project_root, 'backend', 'accel-sim', 'gpu-simulator'))
+    gpgpusim_root = env.get(
+        'GPGPUSIM_ROOT', os.path.join(accel_sim_root, 'gpgpu-sim'))
+    gpgpusim_config = env.get(
+        'GPGPUSIM_CONFIG', 'gcc-11.4.0/cuda-11080/release')
+    ld_library_path = re.sub(
+        rf'{re.escape(gpgpusim_root)}/lib/[0-9]+/(debug|release):', '', ld_library_path)
     ld_library_path = f"{gpgpusim_root}/lib/{gpgpusim_config}:{ld_library_path}"
     env['LD_LIBRARY_PATH'] = ld_library_path
-    
+
     # Set arguments for the simulator
-    accel_sim_exec = os.path.join(accel_sim_root, 'bin', 'release', 'accel-sim.out')
+    accel_sim_exec = os.path.join(
+        accel_sim_root, 'bin', 'release', 'accel-sim.out')
     trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
-    gpgpusim_config = os.path.join(gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
-    accel_sim_config = os.path.join(accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
+    gpgpusim_config = os.path.join(
+        gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
+    accel_sim_config = os.path.join(
+        accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
     cmd = [
         accel_sim_exec,
         '-trace', trace_path,
@@ -135,40 +188,44 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False)
 
     cache_log_path = os.path.join(log_file_path, f"{log_file_name}.cache.log")
     main_log_path = os.path.join(log_file_path, f"{log_file_name}.log")
-    
+
     env['CMD_STR'] = cmd_str
     env['LOG_FILE_NAME'] = log_file_name
     env['LOG_FILE_PATH'] = log_file_path
     if verbose:
         env['VERBOSE'] = '1'
-    
+
     # Execute run_accel_sim.sh from current directory
     # exec_script = os.path.join(project_root, 'backend', 'python-scripts', 'run_accel_sim.sh')
-    exec_script = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'run_accel_sim.sh')
+    exec_script = os.path.join(os.path.dirname(
+        os.path.realpath(__file__)), 'run_accel_sim.sh')
     subprocess.run(exec_script, shell=True, env=env)
+
 
 def run_ncu():
     pass
+
 
 def run_sampling(program, args, log_config):
     runner = NsightNVBitRunner(program, args, log_config)
     ncu_output_file = runner.run_ncu(dry_run=False)
     pks = PrincipalKernelSelector(ncu_output_file)
-    trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
+    trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.g')
     pks.run_pks(trace_path)
     return trace_path
-    
+
 
 def run_post_processing(log_config, histogram=False):
     cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
     if histogram:
         # Print to stderr
         print(f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
-        print(f"Use Ctrl+Z to stop the program and check the histograms in {log_config[1]}.", file=sys.stderr)
+        print(
+            f"Use Ctrl+Z to stop the program and check the histograms in {log_config[1]}.", file=sys.stderr)
     run_parser(log_config[1], log_config[0], histogram)
     return
 
-    
+
 if __name__ == "__main__":
     cmd_args = parse_args()
     # Print the arguments
@@ -176,7 +233,7 @@ if __name__ == "__main__":
     output_program_name = os.path.basename(cmd_args.program)
     args = cmd_args.args
     # If the program is python3, we need to use sys.executable
-    if cmd_args.program == "python3" or cmd_args.program == "python" or cmd_args.program == "torchrun":
+    if cmd_args.program in ["python3", "python", "torchrun"]:
         program = sys.executable
         output_program_name = os.path.basename(args[0]).replace(".py", "")
     # If the program is a .py file, we need to use sys.executable
@@ -184,9 +241,9 @@ if __name__ == "__main__":
         output_program_name = os.path.basename(program).replace(".py", "")
         args = [program] + args
         program = sys.executable
-        
+
     log_config = get_output_names(output_program_name)
-        
+
     # Print the arguments
     print("*" * 27 + " Profiling Configuration " + "*" * 27)
     print(f"Running program: {program} with arguments: {' '.join(args)}")
@@ -197,12 +254,11 @@ if __name__ == "__main__":
     print("*" * 80 + "\n")
     print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
-    
+
     run_tracer(program, args, log_config, cmd_args.delete)
-    
+
     if cmd_args.sample:
         run_sampling(program, args, log_config)
-    
+
     run_accel_sim(program, args, log_config, cmd_args.arch, cmd_args.verbose)
     run_post_processing(log_config, cmd_args.histogram)
-    
