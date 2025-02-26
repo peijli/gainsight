@@ -45,6 +45,20 @@ def find_and_append(kernels, current_index, key, line, dtype=int):
         kernels[current_index][key] = num
 
 
+def convert_size(size_str: str) -> int:
+    """Convert a size string to an integer."""
+    if "GB" in size_str:
+        return int(size_str.split("GB")[0]) * 1024 * 1024 * 1024
+    elif "MB" in size_str:
+        return int(size_str.split("MB")[0]) * 1024 * 1024
+    elif "KB" in size_str:
+        return int(size_str.split("KB")[0]) * 1024
+    elif "B" in size_str:
+        return int(size_str.split("B")[0])
+    else:
+        raise ValueError(f"Invalid size string: {size_str}")
+
+
 def read_cache_log(log_file_path: str, basename: str = None):
     """Read all lines from the log file and group them by kernel name and ID."""
 
@@ -96,7 +110,7 @@ def read_cache_log(log_file_path: str, basename: str = None):
         if "GPGPU-Sim: Reconfigure L1 cache to" in line:
             m = re.search(r"Reconfigure L1 cache to (\S+)", line)
             if m:
-                kernels[current_index]["l1_config"] = m.group(1)
+                kernels[current_index]["l1_config"] = convert_size(m.group(1))
 
     return kernels
 
@@ -125,6 +139,11 @@ class SimulationParser:
         self.log_lines = kernel["lines"]
 
         # Data structures for cache lifetimes
+        self.l1_size = kernel.get("l1_config", 128 * 1024)
+        self.l2_size = convert_size(os.getenv('L2_SIZE', "50MB"))
+        self.sector_size = 32
+        self.l1_cache_lines = self.l1_size / self.sector_size
+        self.l2_cache_lines = self.l2_size / self.sector_size
         self.l1_cache_dict = {}
         self.l2_cache_dict = {}
         self.l1_lifetime_cycles = []
@@ -137,6 +156,8 @@ class SimulationParser:
         self.l1_store_count = 0
         self.l2_load_count = 0
         self.l2_store_count = 0
+        self.l1_unique_addrs = 0
+        self.l2_unique_addrs = 0
 
     def process_cycle(self, line: str) -> int:
         cycle_str = line.split("Cycle ")[1].split()[0]
@@ -161,6 +182,7 @@ class SimulationParser:
                 if address not in self.l1_cache_dict:
                     # Create a new entry with the current cycle and None for the end cycle
                     self.l1_cache_dict[address] = [cycle, None]
+                    self.l1_unique_addrs += 1
                 else:
                     # If the end cycle is not None, calculate the lifetime and append to the list
                     if self.l1_cache_dict[address][1] is not None:
@@ -174,6 +196,7 @@ class SimulationParser:
             else:  # Hit
                 if address not in self.l1_cache_dict:
                     self.l1_cache_dict[address] = [0, cycle]
+                    self.l1_unique_addrs += 1
                 else:
                     self.l1_cache_dict[address][1] = cycle
            
@@ -194,6 +217,7 @@ class SimulationParser:
             if status == 2:  # Miss
                 if address not in self.l2_cache_dict:
                     self.l2_cache_dict[address] = [cycle, None]
+                    self.l2_unique_addrs += 1
                 else:
                     if self.l2_cache_dict[address][1] is not None:
                         self.l2_lifetime_cycles.append(
@@ -203,6 +227,7 @@ class SimulationParser:
             else:  # Hit
                 if address not in self.l2_cache_dict:
                     self.l2_cache_dict[address] = [0, cycle]
+                    self.l2_unique_addrs += 1
                 else:
                     self.l2_cache_dict[address][1] = cycle
             
@@ -270,6 +295,8 @@ class SimulationParser:
             'l2_store_count': self.l2_store_count,
             'l2_load_frequency': l2_load_freq,
             'l2_store_frequency': l2_store_freq,
+            "l1_utilization": self.l1_unique_addrs / self.l1_cache_lines,
+            "l2_utilization": self.l2_unique_addrs / self.l2_cache_lines,
             'load_count': self.l1_load_count + self.l2_load_count,
             'store_count': self.l1_store_count + self.l2_store_count,
             'load_frequency': load_freq,
@@ -326,40 +353,47 @@ class SimulationParser:
         """Dump the kernel-level cache lifetime data to CSV files."""
         # Check if lifetime data is empty
         if len(self.l1_lifetime_ns) == 0:
-            l1_mean, l1_median, l1_90 = 0, 0, 0
+            l1_mean, l1_median, l1_90, l1_max = 0, 0, 0, 0
         else:
             l1_mean = np.mean(self.l1_lifetime_ns)
             l1_median = np.median(self.l1_lifetime_ns)
             l1_90 = np.percentile(self.l1_lifetime_ns, 90)
+            l1_max = np.max(self.l1_lifetime_ns)
         if len(self.l2_lifetime_ns) == 0:
-            l2_mean, l2_median, l2_90 = 0, 0, 0
+            l2_mean, l2_median, l2_90, l2_max = 0, 0, 0, 0
         else:
             l2_mean = np.mean(self.l2_lifetime_ns)
             l2_median = np.median(self.l2_lifetime_ns)
             l2_90 = np.percentile(self.l2_lifetime_ns, 90)
+            l2_max = np.max(self.l2_lifetime_ns)
         stats = self.get_instruction_stats()
         return {
-            "kernel_id": self.kernel_id,
-            "kernel_name": self.kernel_name,
-            "l1_lifetime_mean": l1_mean,
-            "l1_lifetime_median": l1_median,
-            "l1_lifetime_90": l1_90,
-            "l2_lifetime_mean": l2_mean,
-            "l2_lifetime_median": l2_median,
-            "l2_lifetime_90": l2_90,
+            "Kernel ID": self.kernel_id,
+            "Mangled Names": self.kernel_name,
+            # TODO: Look up unmangled names and function names
+            "L1 Lifetime": l1_mean / 1e3,
+            "L1 Lifetime Median": l1_median / 1e3,
+            "L1 Lifetime 90%-tile": l1_90 / 1e3,
+            "L1 Lifetime Max": l1_max / 1e3,
+            "L2 Lifetime": l2_mean / 1e3,
+            "L2 Lifetime Median": l2_median / 1e3,
+            "L2 Lifetime 90%-tile": l2_90 / 1e3,
+            "L2 Lifetime Max": l2_max / 1e3,
             # "l1_read_count": stats["l1_load_count"],
             # "l1_write_count": stats["l1_store_count"],
             # "l2_read_count": stats["l2_load_count"],
             # "l2_write_count": stats["l2_store_count"],
             # "read_count": stats["load_count"],
             # "write_count": stats["store_count"],
-            "l1_read_frequency": stats["l1_load_frequency"],
-            "l1_write_frequency": stats["l1_store_frequency"],
-            "l2_read_frequency": stats["l2_load_frequency"],
-            "l2_write_frequency": stats["l2_store_frequency"],
-            "read_frequency": stats["load_frequency"],
-            "write_frequency": stats["store_frequency"],
-            "sim_cycles": self.sim_cycles,
+            "L1 Read Frequency": stats["l1_load_frequency"] * 1e3,
+            "L1 Write Frequency": stats["l1_store_frequency"] * 1e3,
+            "L2 Read Frequency": stats["l2_load_frequency"] * 1e3,
+            "L2 Write Frequency": stats["l2_store_frequency"] * 1e3,
+            "L1 Utilization": stats["l1_utilization"],
+            "L2 Utilization": stats["l2_utilization"],
+            "Total Read Frequency": stats["load_frequency"],
+            "Total Write Frequency": stats["store_frequency"],
+            "Total Cycles": self.sim_cycles,
         }
 
 

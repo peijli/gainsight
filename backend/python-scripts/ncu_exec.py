@@ -295,18 +295,19 @@ def compute_kernel_metrics(kernel_id, kernel_action, unique_sector_counts):
     return pd.DataFrame([{
         "Kernel ID": kernel_id,
         "Function Name": function_name,
+        "Total Cycles": kernel_cyc_avg,
         "Kernel Execution Time": kernel_execution_time,
         "L1 Active Time": l1_access_time / 1e3,  # convert to microseconds
         "L1 Read Frequency": l1_read_freq * 1e3,  # convert to MHz
         "L1 Write Frequency": l1_write_freq * 1e3,  # convert to MHz
         "L1 Lifetime": l1_lifetime / 1e3,  # convert to microseconds
-        "L1 Refreshes": l1_refreshes,
+        # "L1 Refreshes": l1_refreshes,
         "L1 Utilization": l1_sector_count / L1_SECTOR_COUNT,
         "L2 Active Time": l2_access_time / 1e3,  # convert to microseconds
         "L2 Read Frequency": l2_read_freq * 1e3,  # convert to MHz
         "L2 Write Frequency": l2_write_freq * 1e3,  # convert to MHz
         "L2 Lifetime": l2_lifetime / 1e3,  # convert to microseconds
-        "L2 Refreshes": l2_refreshes,
+        # "L2 Refreshes": l2_refreshes,
         "L2 Utilization": l2_sector_count / L2_SECTOR_COUNT
     }])
 
@@ -486,6 +487,8 @@ if __name__ == "__main__":
         lambda x: mangled_names[x])
     results['Unmangled Names'] = results['Kernel ID'].apply(
         lambda x: unmangled_names[x])
+    # Add one to all kernel IDs for 1-indexing
+    results['Kernel ID'] += 1
     results.to_csv(log_file_full_path + ".exec.csv", index=False)
     correspondence_table = get_correspondence_table(results, args.mangled)
 
