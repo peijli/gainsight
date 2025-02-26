@@ -427,16 +427,10 @@ if __name__ == "__main__":
         runner.log_file_path, runner.log_file_name)
     ncu_input_file = log_file_full_path + ".ncu-rep"
     nvbit_input_file = log_file_full_path + ".nvbit"
-    # if args.ncu:
-    #     runner.run_ncu()
-    # elif not os.path.exists(ncu_input_file):
-    #     print(f"Warning: Nsight Compute report '{ncu_input_file}' not found.")
-    #     exit(1)
-    # if args.nvbit:
-    #     runner.run_nvbit()
-    # elif not os.path.exists(nvbit_input_file):
-    #     print(f"Warning: NVBit log file '{nvbit_input_file}' not found.")
-    #     exit(1)
+    # Dump the command to a file
+    # TODO: come up with more elaborate logging
+    with open(log_file_full_path + ".exec_cmd.log", "w") as cmd_file:
+        cmd_file.write(" ".join([args.program] + args.args))
     runner.run_ncu(args.dry_run)
     runner.run_nvbit(args.dry_run)
     if args.dry_run:

@@ -27,7 +27,8 @@ def run_accel_sim(cmd_str, log_file_path, log_file_name, verbose=False, accelsim
 
     # Source the environment setup script
     if 'ACCELSIM_ROOT' in os.environ:
-        setup_env_cmd = f"source {os.environ['ACCELSIM_ROOT']}/setup_environment.sh && env"
+        setup_env_cmd = f"source {os.environ['ACCELSIM_ROOT']}/setup_environment.sh"
+        print(f"Setting up environment with command: {setup_env_cmd}")
         env_output = subprocess.check_output(
             setup_env_cmd, shell=True, executable="/bin/bash", universal_newlines=True
         )
@@ -61,12 +62,13 @@ def run_accel_sim(cmd_str, log_file_path, log_file_name, verbose=False, accelsim
     try:
         # Run the command process with unbuffered output
         process = subprocess.Popen(
-            cmd_str,
+            setup_env_cmd + " && " + cmd_str,
             shell=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             universal_newlines=True,
-            bufsize=1
+            bufsize=1,
+            executable='/bin/bash'
         )
 
         # Process the output line by line
@@ -93,6 +95,10 @@ def run_accel_sim(cmd_str, log_file_path, log_file_name, verbose=False, accelsim
         # Wait for process to complete
         process.wait()
         return process.returncode
+    
+    except Exception as e:
+        print(f"Error: {e}")
+        return 1
 
     finally:
         # Ensure files are closed

@@ -19,6 +19,8 @@ by first generating SASS traces using the NVBit tracer and then running the simu
 on the generated traces. The script also provides an option to run the program with kernel
 sampling using principal kernel selection (PKS) to reduce the number of kernels in the traces.
 
+TODO: Output redirection to log files, error handling, and more detailed documentation.
+
 Usage:
     python3 accel_sim.py <program> <args>
     python3 accel_sim.py [--sample] [--arch <arch>] [--delete] [--verbose] [--histogram] <program> <args>
@@ -129,10 +131,11 @@ class AccelSimRunner:
         if program in ["python3", "python", "torchrun"]:
             output_program_name = os.path.basename(args[0]).replace(".py", "")
             self.program = sys.executable
+            self.program_args[0] = os.path.abspath(args[0])
         # If the program is a .py file, we need to use sys.executable
         if program.endswith(".py"):
             output_program_name = os.path.basename(program).replace(".py", "")
-            self.program_args = [program] + args
+            self.program_args = [os.path.abspath(program)] + args
             self.program = sys.executable
 
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -140,6 +143,10 @@ class AccelSimRunner:
         self.log_file_path = os.path.join(
             os.getenv('PROJECT_ROOT', '.'), 'logs', output_program_name)
         os.makedirs(self.log_file_path, exist_ok=True)
+        
+        # Dump program and arguments to a file
+        with open(os.path.join(self.log_file_path, f"{self.log_file_name}.sim_cmd.log"), 'w') as f:
+            f.write(f"{self.program} {' '.join(self.program_args)}")
 
     def run_tracer(self):
         """
@@ -233,31 +240,68 @@ class AccelSimRunner:
             self.log_file_path, f"{self.log_file_name}.sim_cache.log")
         main_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.log")
+        verbose_log_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.sim_verbose.log")
+        
+        cache_log_file = open(cache_log_path, 'w')
+        main_log_file = open(main_log_path, 'w')
+        verbose_log_file = open(verbose_log_path, 'w') if self.verbose else None
+        
+        # Define the regex patterns
+        cache_pattern = r"L1|L2|Processing kernel|kernel name|kernel id|kernel command"
+
+        log_pattern = r"GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command|gpu_sim_cycle|gpu_sim_insn|gpu_ipc|gpu_tot_sim_cycle|gpu_tot_sim_insn|gpu_total_sim_rate|kernel_name"
 
         env['CMD_STR'] = cmd_str
         env['LOG_FILE_NAME'] = self.log_file_name
         env['LOG_FILE_PATH'] = self.log_file_path
         if self.verbose:
             env['VERBOSE'] = '1'
-
-        # Execute run_accel_sim.sh from current directory
-        exec_script = os.path.join(os.path.dirname(
-            os.path.realpath(__file__)), 'run_accel_sim.sh')
-        subprocess.run(exec_script, shell=True, env=env)
+        
+        # Run the simulator
+        process = subprocess.Popen(
+            os.path.join(os.path.dirname(
+                os.path.realpath(__file__)), 'run_accel_sim.sh'),
+            shell=True,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            universal_newlines=True,
+            bufsize=1,
+            executable='/bin/bash'
+        )
+        # Process the output line by line
+        for line in iter(process.stdout.readline, ''):
+            # Write to verbose log if enabled
+            if self.verbose:
+                verbose_log_file.write(line)
+                verbose_log_file.flush()
+                
+            # Check for cache log pattern
+            if re.search(cache_pattern, line):
+                cache_log_file.write(line)
+                cache_log_file.flush()
+                
+            # Check for sim log pattern
+            if re.search(log_pattern, line):
+                main_log_file.write(line)
+                main_log_file.flush()
+                # Print this line to stdout
+                print(line, end='')
+                
+            sys.stdout.flush()
+        # Wait for process to complete    
+        process.wait()
+        # Close the log files
+        cache_log_file.close()
+        main_log_file.close()
+        if self.verbose:
+            verbose_log_file.close()
 
     def run_sampling(self):
         """
         Run the program with kernel sampling using principal kernel selection (PKS).
         """
-        runner = NsightNVBitRunner()
-        runner.init_from_params(
-            program_name=self.program,
-            program_args=self.program_args,
-            log_file_name=self.log_file_name,
-            log_file_path=self.log_file_path
-        )
-        ncu_output_file = runner.run_ncu(dry_run=False)
-        pks = PrincipalKernelSelector(ncu_output_file)
         trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
         old_trace_path = os.path.join(
@@ -270,6 +314,15 @@ class AccelSimRunner:
                 os.remove(old_trace_path)
             else:
                 return trace_path
+        runner = NsightNVBitRunner()
+        runner.init_from_params(
+            program_name=self.program,
+            program_args=self.program_args,
+            log_file_name=self.log_file_name,
+            log_file_path=self.log_file_path
+        )
+        ncu_output_file = runner.run_ncu(dry_run=False)
+        pks = PrincipalKernelSelector(ncu_output_file)
         # Copy the existing kernelslist.g file to kernelslist.old.g
         if os.path.exists(trace_path):
             os.rename(trace_path, os.path.join(

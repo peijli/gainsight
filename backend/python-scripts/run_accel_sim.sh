@@ -16,14 +16,18 @@
 
 # This script runs the trace file on the simulator
 source $ACCELSIM_ROOT/setup_environment.sh;
+stdbuf -oL -eL $CMD_STR
 
-if [ -n "$VERBOSE" ]; then
-    stdbuf -oL -eL $CMD_STR | \
-    tee >(grep -E "L1|L2|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim_cache.log) | \
-    tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim.log) | \
-    tee $LOG_FILE_PATH/$LOG_FILE_NAME.sim_verbose.log
-else
-    stdbuf -oL -eL $CMD_STR | \
-    tee >(grep -E "L1|L2|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim_cache.log) | \
-    tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command|gpu_sim_cycle|gpu_sim_insn|gpu_ipc|gpu_tot_sim_cycle|gpu_tot_sim_insn|gpu_total_sim_rate|kernel_name" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim.log)
-fi
+# Deprecated
+# Input and output redirection now handled by the python script
+
+# if [ -n "$VERBOSE" ]; then
+#     stdbuf -oL -eL $CMD_STR | \
+#     tee >(grep -E "L1|L2|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim_cache.log) | \
+#     tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim.log) | \
+#     tee $LOG_FILE_PATH/$LOG_FILE_NAME.sim_verbose.log
+# else
+#     stdbuf -oL -eL $CMD_STR | \
+#     tee >(grep -E "L1|L2|Processing kernel|kernel name|kernel id|kernel command" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim_cache.log) | \
+#     tee >(grep -E "GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command|gpu_sim_cycle|gpu_sim_insn|gpu_ipc|gpu_tot_sim_cycle|gpu_tot_sim_insn|gpu_total_sim_rate|kernel_name" > $LOG_FILE_PATH/$LOG_FILE_NAME.sim.log)
+# fi
