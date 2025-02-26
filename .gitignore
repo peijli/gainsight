@@ -24,3 +24,4 @@ backend/accel-sim/util/tracer_nvbit/nvbit_release
 *.so
 .tmp
 .tmp/
+*.log

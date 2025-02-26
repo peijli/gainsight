@@ -78,7 +78,8 @@ def read_cache_log(log_file_path: str, basename: str = None):
             current_kernel_id = int(line.split("-kernel id = ")[1].strip())
         if "launching kernel name" in line:
             current_index += 1
-            print(f"Found kernel: {current_kernel_name} (ID: {current_kernel_id})")
+            print(
+                f"Found kernel: {current_kernel_name} (ID: {current_kernel_id})")
             kernels.append({
                 "kernel_name": current_kernel_name,
                 "kernel_id": current_kernel_id,
@@ -119,7 +120,7 @@ class SimulationParser:
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str):
         # Constants
         # Lovelace GPU has frequency of 2235
-        self.GPU_FREQ = int(os.getenv('GPU_FREQ', 1095))
+        self.GPU_FREQ = int(os.getenv('GPU_FREQ', 2235))
         # Time in ns for one cycle
         self.CYCLE_TIME = 1e9 / (self.GPU_FREQ * 1e6)
 
@@ -146,8 +147,10 @@ class SimulationParser:
         self.l2_cache_lines = self.l2_size / self.sector_size
         self.l1_cache_dict = {}
         self.l2_cache_dict = {}
+        self.l1_lifetime_addresses = []
         self.l1_lifetime_cycles = []
         self.l1_lifetime_ns = np.array([], dtype=np.float64)
+        self.l2_lifetime_addresses = []
         self.l2_lifetime_cycles = []
         self.l2_lifetime_ns = np.array([], dtype=np.float64)
 
@@ -192,14 +195,14 @@ class SimulationParser:
                         self.l1_cache_dict[address][1] = None
                     # Update the start cycle to the current cycle
                     self.l1_cache_dict[address][0] = cycle
-            
+
             else:  # Hit
                 if address not in self.l1_cache_dict:
                     self.l1_cache_dict[address] = [0, cycle]
                     self.l1_unique_addrs += 1
                 else:
                     self.l1_cache_dict[address][1] = cycle
-           
+
             # Process the instruction type
             if "Store" in line:
                 self.l1_store_count += 1
@@ -230,7 +233,7 @@ class SimulationParser:
                     self.l2_unique_addrs += 1
                 else:
                     self.l2_cache_dict[address][1] = cycle
-            
+
             # Process the instruction type
             if "Load" in line:
                 self.l2_load_count += 1
@@ -242,21 +245,36 @@ class SimulationParser:
             self.process_line(line)
         # Process any remaining cache entries
         for address, cycles in self.l1_cache_dict.items():
-            if cycles[0] is not None:
-                if cycles[1] is not None:
+            if cycles[0] is not None and address is not None:
+                if cycles[1] is not None and cycles[1] > cycles[0]:
                     self.l1_lifetime_cycles.append(cycles[1] - cycles[0])
-                else:
-                    self.l1_lifetime_cycles.append(self.total_sim_cycles - cycles[0])
+                    self.l1_lifetime_addresses.append(address)
+                elif self.total_sim_cycles > cycles[0]:
+                    self.l1_lifetime_cycles.append(
+                        self.total_sim_cycles - cycles[0])
+                    self.l1_lifetime_addresses.append(address)
         for address, cycles in self.l2_cache_dict.items():
-            if cycles[0] is not None:
-                if cycles[1] is not None:
+            if cycles[0] is not None and address is not None:
+                if cycles[1] is not None and cycles[1] > cycles[0]:
                     self.l2_lifetime_cycles.append(cycles[1] - cycles[0])
-                else:
-                    self.l2_lifetime_cycles.append(self.total_sim_cycles - cycles[0])
+                    self.l2_lifetime_addresses.append(address)
+                elif self.total_sim_cycles > cycles[0]:
+                    self.l2_lifetime_cycles.append(
+                        self.total_sim_cycles - cycles[0])
+                    self.l2_lifetime_addresses.append(address)
         self.l1_lifetime_cycles = np.array(self.l1_lifetime_cycles)
         self.l2_lifetime_cycles = np.array(self.l2_lifetime_cycles)
         self.l1_lifetime_ns = self.CYCLE_TIME * self.l1_lifetime_cycles
         self.l2_lifetime_ns = self.CYCLE_TIME * self.l2_lifetime_cycles
+
+        # Consistency check for arrays
+        if len(self.l1_lifetime_cycles) != len(self.l1_lifetime_addresses):
+            print(
+                f"WARNING: L1 lifetime cycles ({len(self.l1_lifetime_cycles)}) and addresses ({len(self.l1_lifetime_addresses)}) arrays have different lengths!")
+        if len(self.l2_lifetime_cycles) != len(self.l2_lifetime_addresses):
+            print(
+                f"WARNING: L2 lifetime cycles ({len(self.l2_lifetime_cycles)}) and addresses ({len(self.l2_lifetime_addresses)}) arrays have different lengths!")
+
         print(
             f"Kernel {self.kernel_name} (ID: {self.kernel_id}): Processed {len(self.log_lines)} lines."
         )
@@ -295,6 +313,8 @@ class SimulationParser:
             'l2_store_count': self.l2_store_count,
             'l2_load_frequency': l2_load_freq,
             'l2_store_frequency': l2_store_freq,
+            "l1_unique_addrs": self.l1_unique_addrs,
+            "l2_unique_addrs": self.l2_unique_addrs,
             "l1_utilization": self.l1_unique_addrs / self.l1_cache_lines,
             "l2_utilization": self.l2_unique_addrs / self.l2_cache_lines,
             'load_count': self.l1_load_count + self.l2_load_count,
@@ -316,7 +336,8 @@ class SimulationParser:
             plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l1_cycles.png"))
+            plt.savefig(os.path.join(self.log_path,
+                        f"{base_name}.sim_l1_cycles.png"))
         plt.clf()
         if time_unit:
             sns.histplot(self.l2_lifetime_ns, bins=bins, kde=True)
@@ -329,23 +350,32 @@ class SimulationParser:
             plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l2_cycles.png"))
+            plt.savefig(os.path.join(self.log_path,
+                        f"{base_name}.sim_l2_cycles.png"))
         plt.clf()
-        print(f"Histograms for kernel {self.kernel_name} saved to: {self.log_path}")
+        print(
+            f"Histograms for kernel {self.kernel_name} saved to: {self.log_path}")
 
     def fine_grained_df(self):
         """Dump the cache line-level data to CSV files."""
+        # Ensure the arrays have the same length for creating DataFrames
+        min_l1_len = min(len(self.l1_lifetime_cycles),
+                         len(self.l1_lifetime_addresses))
+        min_l2_len = min(len(self.l2_lifetime_cycles),
+                         len(self.l2_lifetime_addresses))
+
+        # Create the dataframes with consistent lengths
         l1_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            # "kernel_name": self.kernel_name,
-            "lifetime_cycles": self.l1_lifetime_cycles,
-            "lifetime_ns": self.l1_lifetime_ns
+            "address": self.l1_lifetime_addresses[:min_l1_len],
+            "lifetime_cycles": self.l1_lifetime_cycles[:min_l1_len],
+            "lifetime_ns": self.l1_lifetime_ns[:min_l1_len]
         })
         l2_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            # "kernel_name": self.kernel_name,
-            "lifetime_cycles": self.l2_lifetime_cycles,
-            "lifetime_ns": self.l2_lifetime_ns
+            "address": self.l2_lifetime_addresses[:min_l2_len],
+            "lifetime_cycles": self.l2_lifetime_cycles[:min_l2_len],
+            "lifetime_ns": self.l2_lifetime_ns[:min_l2_len]
         })
         return l1_df, l2_df
 
@@ -390,25 +420,15 @@ class SimulationParser:
             "L2 Read Frequency": stats["l2_load_frequency"] * 1e3,
             "L2 Write Frequency": stats["l2_store_frequency"] * 1e3,
             "L1 Utilization": stats["l1_utilization"],
+            "L1 Size": self.l1_size,
+            "L1 Unique Addresses": stats["l1_unique_addrs"],
             "L2 Utilization": stats["l2_utilization"],
+            "L2 Size": self.l2_size,
+            "L2 Unique Addresses": stats["l2_unique_addrs"],
             "Total Read Frequency": stats["load_frequency"],
             "Total Write Frequency": stats["store_frequency"],
             "Total Cycles": self.sim_cycles,
         }
-
-
-def parse_arguments():
-    parser = argparse.ArgumentParser(
-        description="Parse cache log files and generate lifetime histograms."
-    )
-    parser.add_argument("log_file", type=str, help="The log file to be parsed")
-    parser.add_argument(
-        "--histogram",
-        help="Plot histograms of the simulation results",
-        action="store_true",
-        default=False
-    )
-    return parser.parse_args()
 
 
 def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
@@ -425,12 +445,13 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
     coarse_grain_stats = []
     l1_fine_grain_df = pd.DataFrame()
     l2_fine_grain_df = pd.DataFrame()
-    
+
     for kernel in groups:
         kernel_name = kernel["kernel_name"]
         kernel_id = kernel["kernel_id"]
         lines = kernel["lines"]
-        parser_instance = SimulationParser(kernel, log_file_path, log_file_base)
+        parser_instance = SimulationParser(
+            kernel, log_file_path, log_file_base)
         parser_instance.parse_log_file()
         l1_df, l2_df = parser_instance.fine_grained_df()
         # Concatenate the fine-grained dataframes
@@ -453,7 +474,17 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
 
 
 if __name__ == "__main__":
-    args = parse_arguments()
+    parser = argparse.ArgumentParser(
+        description="Parse cache log files and generate lifetime histograms."
+    )
+    parser.add_argument("log_file", type=str, help="The log file to be parsed")
+    parser.add_argument(
+        "--histogram",
+        help="Plot histograms of the simulation results",
+        action="store_true",
+        default=False
+    )
+    args = parser.parse_args()
     log_file_base = os.path.basename(args.log_file).split(".")[0]
     log_file_path = os.path.dirname(args.log_file)
     print(f"Reading log file: {log_file_base} from {log_file_path}")
