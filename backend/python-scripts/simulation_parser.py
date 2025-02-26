@@ -100,7 +100,8 @@ def read_cache_log(log_file_path: str, basename: str = None):
 class SimulationParser:
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str):
         # Constants
-        self.GPU_FREQ = 2235  # Freq in MHz for Ada Lovelace GPUs
+        # Lovelace GPU has frequency of 2235
+        self.GPU_FREQ = int(os.getenv('GPU_FREQ', 1095))
         # Time in ns for one cycle
         self.CYCLE_TIME = 1e9 / (self.GPU_FREQ * 1e6)
 
@@ -329,24 +330,24 @@ class SimulationParser:
         return {
             "kernel_id": self.kernel_id,
             "kernel_name": self.kernel_name,
-            "l1_mean": l1_mean,
-            "l1_median": l1_median,
-            "l1_90": l1_90,
-            "l2_mean": l2_mean,
-            "l2_median": l2_median,
-            "l2_90": l2_90,
-            "l1_load_count": stats["l1_load_count"],
-            "l1_store_count": stats["l1_store_count"],
-            "l2_load_count": stats["l2_load_count"],
-            "l2_store_count": stats["l2_store_count"],
-            "load_count": stats["load_count"],
-            "store_count": stats["store_count"],
-            "l1_load_frequency": stats["l1_load_frequency"],
-            "l1_store_frequency": stats["l1_store_frequency"],
-            "l2_load_frequency": stats["l2_load_frequency"],
-            "l2_store_frequency": stats["l2_store_frequency"],
-            "load_frequency": stats["load_frequency"],
-            "store_frequency": stats["store_frequency"],
+            "l1_lifetime_mean": l1_mean,
+            "l1_lifetime_median": l1_median,
+            "l1_lifetime_90": l1_90,
+            "l2_lifetime_mean": l2_mean,
+            "l2_lifetime_median": l2_median,
+            "l2_lifetime_90": l2_90,
+            # "l1_read_count": stats["l1_load_count"],
+            # "l1_write_count": stats["l1_store_count"],
+            # "l2_read_count": stats["l2_load_count"],
+            # "l2_write_count": stats["l2_store_count"],
+            # "read_count": stats["load_count"],
+            # "write_count": stats["store_count"],
+            "l1_read_frequency": stats["l1_load_frequency"],
+            "l1_write_frequency": stats["l1_store_frequency"],
+            "l2_read_frequency": stats["l2_load_frequency"],
+            "l2_write_frequency": stats["l2_store_frequency"],
+            "read_frequency": stats["load_frequency"],
+            "write_frequency": stats["store_frequency"],
             "sim_cycles": self.sim_cycles,
         }
 
