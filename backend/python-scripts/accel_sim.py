@@ -202,15 +202,24 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False)
     subprocess.run(exec_script, shell=True, env=env)
 
 
-def run_ncu():
-    pass
-
-
-def run_sampling(program, args, log_config):
+def run_sampling(program, args, log_config, delete=False):
     runner = NsightNVBitRunner(program, args, log_config)
     ncu_output_file = runner.run_ncu(dry_run=False)
     pks = PrincipalKernelSelector(ncu_output_file)
     trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.g')
+    old_trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.old.g')
+    # If old_trace_path exists, then the program has already been run with sampling
+    if os.path.exists(old_trace_path) and os.path.exists(trace_path):
+        print(
+            f"Traces from {program} have already been generated and saved to {trace_path}")
+        if delete:
+            os.remove(old_trace_path)
+        else:
+            return trace_path
+    # Copy the existing kernelslist.g file to kernelslist.old.g
+    if os.path.exists(trace_path):
+        os.rename(trace_path, os.path.join(
+            log_config[1], 'traces', 'kernelslist.old.g'))
     pks.run_pks(trace_path)
     return trace_path
 
@@ -258,7 +267,7 @@ if __name__ == "__main__":
     run_tracer(program, args, log_config, cmd_args.delete)
 
     if cmd_args.sample:
-        run_sampling(program, args, log_config)
+        run_sampling(program, args, log_config, cmd_args.delete)
 
     run_accel_sim(program, args, log_config, cmd_args.arch, cmd_args.verbose)
     run_post_processing(log_config, cmd_args.histogram)

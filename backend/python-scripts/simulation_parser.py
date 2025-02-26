@@ -55,17 +55,21 @@ def read_cache_log(log_file_path: str, basename: str = None):
         lines = f.readlines()
     kernels = []
     current_index = -1
+    current_kernel_name = ""
+    current_kernel_id = 0
     for line in lines:
+        if "-kernel name = " in line:
+            current_kernel_name = line.split("-kernel name = ")[1].strip()
+        if "-kernel id = " in line:
+            current_kernel_id = int(line.split("-kernel id = ")[1].strip())
         if "launching kernel name" in line:
-            m = re.search(r"launching kernel name: (\S+) uid: (\d+)", line)
-            if m:
-                current_index += 1
-                print(f"Found kernel: {m.group(1)} (ID: {m.group(2)})")
-                kernels.append({
-                    "kernel_name": m.group(1),
-                    "kernel_id": m.group(2),
-                    "lines": []
-                })
+            current_index += 1
+            print(f"Found kernel: {current_kernel_name} (ID: {current_kernel_id})")
+            kernels.append({
+                "kernel_name": current_kernel_name,
+                "kernel_id": current_kernel_id,
+                "lines": []
+            })
         else:
             if current_index >= 0:
                 kernels[current_index]["lines"].append(line)
@@ -306,13 +310,13 @@ class SimulationParser:
         """Dump the cache line-level data to CSV files."""
         l1_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            "kernel_name": self.kernel_name,
+            # "kernel_name": self.kernel_name,
             "lifetime_cycles": self.l1_lifetime_cycles,
             "lifetime_ns": self.l1_lifetime_ns
         })
         l2_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            "kernel_name": self.kernel_name,
+            # "kernel_name": self.kernel_name,
             "lifetime_cycles": self.l2_lifetime_cycles,
             "lifetime_ns": self.l2_lifetime_ns
         })
@@ -320,12 +324,19 @@ class SimulationParser:
 
     def coarse_grained_dict(self):
         """Dump the kernel-level cache lifetime data to CSV files."""
-        l1_mean = np.mean(self.l1_lifetime_ns)
-        l1_median = np.median(self.l1_lifetime_ns)
-        l1_90 = np.percentile(self.l1_lifetime_ns, 90)
-        l2_mean = np.mean(self.l2_lifetime_ns)
-        l2_median = np.median(self.l2_lifetime_ns)
-        l2_90 = np.percentile(self.l2_lifetime_ns, 90)
+        # Check if lifetime data is empty
+        if len(self.l1_lifetime_ns) == 0:
+            l1_mean, l1_median, l1_90 = 0, 0, 0
+        else:
+            l1_mean = np.mean(self.l1_lifetime_ns)
+            l1_median = np.median(self.l1_lifetime_ns)
+            l1_90 = np.percentile(self.l1_lifetime_ns, 90)
+        if len(self.l2_lifetime_ns) == 0:
+            l2_mean, l2_median, l2_90 = 0, 0, 0
+        else:
+            l2_mean = np.mean(self.l2_lifetime_ns)
+            l2_median = np.median(self.l2_lifetime_ns)
+            l2_90 = np.percentile(self.l2_lifetime_ns, 90)
         stats = self.get_instruction_stats()
         return {
             "kernel_id": self.kernel_id,
@@ -401,8 +412,8 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
     print(f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
     l1_csv = os.path.join(log_file_path, f"{log_file_base}.l1_lifetime.csv")
     l2_csv = os.path.join(log_file_path, f"{log_file_base}.l2_lifetime.csv")
-    l1_fine_grain_df.to_csv(l1_csv, index=False)
-    l2_fine_grain_df.to_csv(l2_csv, index=False)
+    l1_fine_grain_df.to_csv(l1_csv, index=False, float_format='%.2f')
+    l2_fine_grain_df.to_csv(l2_csv, index=False, float_format='%.2f')
     print(f"Fine-grained CSV files for all kernels saved to: {log_file_path}")
     print("All kernels processed successfully.")
 
