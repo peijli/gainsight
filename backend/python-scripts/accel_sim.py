@@ -12,22 +12,54 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Module for accelerating simulation profiling.
+"""Simulation-based, cache line-level analysis of GPU programs using Accel-Sim.
 
-This module parses arguments, runs the NVBit tracer, accelerator simulator,
-and post-processes simulation traces.
+This script runs the Accel-Sim simulator on a given program with the specified arguments,
+by first generating SASS traces using the NVBit tracer and then running the simulator
+on the generated traces. The script also provides an option to run the program with kernel
+sampling using principal kernel selection (PKS) to reduce the number of kernels in the traces.
+
+Usage:
+    python3 accel_sim.py <program> <args>
+    python3 accel_sim.py [--sample] [--arch <arch>] [--delete] [--verbose] [--histogram] <program> <args>
+
+Pre-requisites:
+    - The program must exist and be executable.
+    - The program must be run within its desired working directory.
+    - The Accel-Sim tools must be compiled and available in the environment.
+    - The PROJECT_ROOT and CUDA_INSTALL_PATH environment variables must be set to the project root directory and the CUDA installation path, respectively.
+
+Arguments:
+    program (str): The program to profile.
+    args (List[str]): The arguments to pass to the program.
+    --sample (bool): Run the program with kernel sampling using PKS.
+    --arch (str): The architecture to simulate (default: "SM89_RTX4090").
+    --delete (bool): Delete the traces directory
+    --verbose (bool): Store verbose output from Accel-Sim.
+    --histogram (bool): Plot histograms of the simulation results.
+
+Output:
+    The log files are saved under $PROJECT_ROOT/logs/<program_name> and contains the following files:
+    - traces: The directory containing the generated SASS traces.
+    - traces/kernelslist.g: The file containing the list of kernels in the traces; if kernel sampling is used, this file will be updated with the selected kernels.
+    - <program_name>_<timestamp>.sim_cache.log: The cache log file containing detailed memory access information.
+    - <program_name>_<timestamp>.sim.log: The main log file containing the output from the simulator with key simulation runtime information.
+    - <program_name>_<timestamp>.sim.csv: The CSV file containing the kernel-level simulation statistics in tabular format.
+    - <program_name>_<timestamp>.sim_l1.csv: The L1 cache lifetime statistics in tabular format.
+    - <program_name>_<timestamp>.sim_l2.csv: The L2 cache lifetime statistics in tabular format.
+    - <program_name>_<timestamp>.sim_l1.png: The L1 cache lifetime histogram.
+    - <program_name>_<timestamp>.sim_l2.png: The L2 cache lifetime histogram.
+
 """
 import os
 import sys
 import re
 import argparse
-import shlex
 from datetime import datetime
 import subprocess
 
 # Local imports
-from simulation_parser import SimulationParser, run_parser
+from simulation_parser import run_parser
 from nsight_nvbit import NsightNVBitRunner
 from pks import PrincipalKernelSelector
 
@@ -186,8 +218,8 @@ def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False)
     ]
     cmd_str = ' '.join(cmd)
 
-    cache_log_path = os.path.join(log_file_path, f"{log_file_name}.cache.log")
-    main_log_path = os.path.join(log_file_path, f"{log_file_name}.log")
+    cache_log_path = os.path.join(log_file_path, f"{log_file_name}.sim_cache.log")
+    main_log_path = os.path.join(log_file_path, f"{log_file_name}.sim.log")
 
     env['CMD_STR'] = cmd_str
     env['LOG_FILE_NAME'] = log_file_name
@@ -225,7 +257,7 @@ def run_sampling(program, args, log_config, delete=False):
 
 
 def run_post_processing(log_config, histogram=False):
-    cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.cache.log")
+    cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.sim_cache.log")
     if histogram:
         # Print to stderr
         print(f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)

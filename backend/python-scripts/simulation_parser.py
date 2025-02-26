@@ -49,7 +49,7 @@ def read_cache_log(log_file_path: str, basename: str = None):
     """Read all lines from the log file and group them by kernel name and ID."""
 
     # Read cache log file
-    log_file = os.path.join(log_file_path, basename + ".cache.log")
+    log_file = os.path.join(log_file_path, basename + ".sim_cache.log")
     print(f"Reading log file: {log_file}")
     with open(log_file, 'r') as f:
         lines = f.readlines()
@@ -75,7 +75,7 @@ def read_cache_log(log_file_path: str, basename: str = None):
                 kernels[current_index]["lines"].append(line)
 
     # Read report log file
-    report_file = os.path.join(log_file_path, basename + ".log")
+    report_file = os.path.join(log_file_path, basename + ".sim.log")
     print(f"Reading log file: {report_file}")
     with open(report_file, 'r') as f:
         lines = f.readlines()
@@ -283,26 +283,26 @@ class SimulationParser:
             plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (ns)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.l1_lifetime_hist.png"))
+            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l1.png"))
         else:
             sns.histplot(self.l1_lifetime_cycles, bins=bins, kde=True)
             plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.l1_lifetime_hist_cycles.png"))
+            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l1_cycles.png"))
         plt.clf()
         if time_unit:
             sns.histplot(self.l2_lifetime_ns, bins=bins, kde=True)
             plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (ns)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.l2_lifetime_hist.png"))
+            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l2.png"))
         else:
             sns.histplot(self.l2_lifetime_cycles, bins=bins, kde=True)
             plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
             plt.xlabel("Lifetime (cycles)")
             plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.l2_lifetime_hist_cycles.png"))
+            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l2_cycles.png"))
         plt.clf()
         print(f"Histograms for kernel {self.kernel_name} saved to: {self.log_path}")
 
@@ -407,11 +407,11 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
             parser_instance.plot_histograms()
 
     coarse_grain_df = pd.DataFrame(coarse_grain_stats)
-    coarse_csv = os.path.join(log_file_path, f"{log_file_base}.csv")
+    coarse_csv = os.path.join(log_file_path, f"{log_file_base}.sim.csv")
     coarse_grain_df.to_csv(coarse_csv, index=False)
     print(f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
-    l1_csv = os.path.join(log_file_path, f"{log_file_base}.l1_lifetime.csv")
-    l2_csv = os.path.join(log_file_path, f"{log_file_base}.l2_lifetime.csv")
+    l1_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l1.csv")
+    l2_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l2.csv")
     l1_fine_grain_df.to_csv(l1_csv, index=False, float_format='%.2f')
     l2_fine_grain_df.to_csv(l2_csv, index=False, float_format='%.2f')
     print(f"Fine-grained CSV files for all kernels saved to: {log_file_path}")
