@@ -112,7 +112,7 @@ class PrincipalKernelSelector:
             for index in selected_indices:
                 f.write(f"kernel-{index}.traceg\n")
 
-    def run(self, output_file: str = "kernelslist.g"):
+    def run_pks(self, output_file: str = "kernelslist.g"):
         self.pca_df, _ = self.pca(self.ncu_data)
         print(f"PCA shape: {self.pca_df.shape}")
         self.kmeans_scan(self.pca_df)
@@ -124,4 +124,4 @@ class PrincipalKernelSelector:
         self.generate_kernelslist(output_file)
 
 if __name__ == "__main__":
-    PrincipalKernelSelector("/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep").run()
+    PrincipalKernelSelector("/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep").run_pks()

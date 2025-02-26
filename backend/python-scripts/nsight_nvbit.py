@@ -29,30 +29,39 @@ from datetime import datetime
 class NsightNVBitRunner:
     def __init__(self):
         # Initialize member variables that will hold the state from main.
-        self.args = None
         self.program = None
-        self.output_program_name = None
-        self.args = None
+        self.program_args = None
         self.log_file_name = None
         self.log_file_path = None
+        self.mangled = True
 
-    def __init__(self, program_name, program_args, mangled=True):
+
+    def init_from_params(self, program_name, program_args, log_file_name, log_file_path, mangled=True):
+        # Initialize the class with the provided arguments.
+        self.program = program_name
+        self.program_args = program_args
+        self.log_file_name = log_file_name
+        self.log_file_path = log_file_path
+        self.mangled = mangled 
+
+
+    def init_from_program(self, program_name, program_args, mangled=True):
         self.program = os.path.realpath(program_name)
-        self.output_program_name = os.path.basename(program_name)
-        self.args = program_args
+        output_program_name = os.path.basename(program_name)
+        self.program_args = program_args
         self.mangled = mangled
         if program_name == "python3" or program_name == "python" or program_name == "torchrun":
             self.program = sys.executable
-            self.output_program_name = os.path.basename(
-                self.args[0]).replace(".py", "")
+            output_program_name = os.path.basename(
+                self.program_args[0]).replace(".py", "")
         if self.program.endswith(".py"):
-            self.output_program_name = os.path.basename(
+            output_program_name = os.path.basename(
                 self.program).replace(".py", "")
-            self.args = [self.program] + self.args
+            self.program_args = [self.program] + self.program_args
             self.program = sys.executable
 
         # Create a log file to store the profiling results
-        basename = os.path.basename(self.output_program_name)
+        basename = os.path.basename(output_program_name)
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.log_file_name = f"{basename}_{timestamp}"
         self.log_file_path = os.path.join(
@@ -62,7 +71,7 @@ class NsightNVBitRunner:
         # Print configuration summary
         print("*" * 27 + " Profiling Configuration " + "*" * 27)
         print(
-            f"Running program: {self.program} with arguments: {' '.join(self.args)}")
+            f"Running program: {self.program} with arguments: {' '.join(self.program_args)}")
         print(f"Log file name: {self.log_file_name}")
         print(f"Log file path: {self.log_file_path}")
         print("*" * 80 + "\n")
@@ -116,10 +125,10 @@ class NsightNVBitRunner:
         nvbit_env_str = ' '.join(
             [f'{k}={v}' for k, v in nvbit_env_dict.items()])
         print(f"Running NVBit with the following command: \
-              {nvbit_env_str} {self.program} {' '.join(self.args)}")
+              {nvbit_env_str} {self.program} {' '.join(self.program_args)}")
         if not dry_run:
             with open(nvbit_output_file, 'w') as log_file:
-                subprocess.run([self.program] + self.args, stdout=log_file,
+                subprocess.run([self.program] + self.program_args, stdout=log_file,
                                stderr=subprocess.STDOUT, env=nvbit_env)
             print(f"Check {nvbit_output_file} for the NVBit output")
         return nvbit_output_file
@@ -164,7 +173,7 @@ class NsightNVBitRunner:
         ncu_env = os.environ.copy()
         ncu_env['TMPDIR'] = temp_dir
         cmd = [ncu] + ncu_args + ['--metrics', self.get_metrics()] + \
-            export_args + [self.program] + self.args
+            export_args + [self.program] + self.program_args
         print(
             f"Running Nsight Compute with the following command: {' '.join(cmd)}")
         if not dry_run:

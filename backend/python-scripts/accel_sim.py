@@ -49,8 +49,8 @@ Output:
     - <program_name>_<timestamp>.sim_l2.csv: The L2 cache lifetime statistics in tabular format.
     - <program_name>_<timestamp>.sim_l1.png: The L1 cache lifetime histogram.
     - <program_name>_<timestamp>.sim_l2.png: The L2 cache lifetime histogram.
-
 """
+
 import os
 import sys
 import re
@@ -59,7 +59,7 @@ from datetime import datetime
 import subprocess
 
 # Local imports
-from simulation_parser import run_parser
+import simulation_parser
 from nsight_nvbit import NsightNVBitRunner
 from pks import PrincipalKernelSelector
 
@@ -108,198 +108,228 @@ def parse_args():
     return args
 
 
-def get_output_names(program):
-    """Generate output file names and create a directory for logs.
-    The output directory is created in the 'logs' directory of the project root,
-    with the format 'logs/<program_name>/<log_file_name>'.
-    The log file name is generated with the format '<program_name>_<timestamp>',
-    where the timestamp is formatted as 'YYYY-MM-DD_HH-MM-SS'.
+class AccelSimRunner:
+    def __init__(self, program, args, arch="SM89_RTX4090", verbose=False, delete=False):
+        """
+        Initialize the AccelSimRunner with the program, arguments, and log configuration.
+        """
+        # Convert program to absolute path if it's a relative path
+        self.program = os.path.abspath(program) if not program in [
+            "python", "python3", "torchrun"] else program
+        self.program_args = args
+        self.arch = arch
+        self.verbose = verbose
+        self.delete = delete
 
-    Args:
-        program (str): The program for which to generate log file names.
+        # Store original working directory
+        self.original_cwd = os.getcwd()
 
-    Returns:
-        tuple: A tuple containing the log file name and log file path.
-    """
-    basename = os.path.basename(program)
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    log_file_name = f"{basename}_{timestamp}"
-    # Create a directory to store the logs
-    log_file_path = os.path.join(
-        os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
-    os.makedirs(log_file_path, exist_ok=True)
-    return (log_file_name, log_file_path)
+        output_program_name = os.path.basename(program)
+        # If the program is python3, we need to use sys.executable
+        if program in ["python3", "python", "torchrun"]:
+            output_program_name = os.path.basename(args[0]).replace(".py", "")
+            self.program = sys.executable
+        # If the program is a .py file, we need to use sys.executable
+        if program.endswith(".py"):
+            output_program_name = os.path.basename(program).replace(".py", "")
+            self.program_args = [program] + args
+            self.program = sys.executable
 
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        self.log_file_name = f"{output_program_name}_{timestamp}"
+        self.log_file_path = os.path.join(
+            os.getenv('PROJECT_ROOT', '.'), 'logs', output_program_name)
+        os.makedirs(self.log_file_path, exist_ok=True)
 
-def run_tracer(program, args, log_config, delete=True):
-    """Run the NVBit tracer on the program to generate SASS traces.
+    def run_tracer(self):
+        """
+        Run the NVBit tracer on the program to generate SASS traces.
+        """
+        trace_path = os.path.join(self.log_file_path, 'traces')
+        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
+            project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
 
-    Args:
-        program (str): The program to profile.
-        args (List[str]): The arguments to pass to the program.
-        log_config (tuple): A tuple containing the log file name and log file path.
+        # Clear the traces directory
+        if os.path.exists(trace_path):
+            if self.delete:
+                for root, dirs, files in os.walk(trace_path, topdown=False):
+                    for name in files:
+                        os.remove(os.path.join(root, name))
+                    for name in dirs:
+                        os.rmdir(os.path.join(root, name))
+            # look for trace_path/kernelslist.g
+            elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
+                print(
+                    f"Traces from {self.program} have already been generated and saved to {trace_path}")
+                return trace_path
+        os.makedirs(trace_path, exist_ok=True)
 
-    Returns:
-        str: The path to the directory containing the generated traces.
-    """
-    trace_path = os.path.join(log_config[1], 'traces')
-    project_root = os.getenv('PROJECT_ROOT', '/gainsight')
-    tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
-        project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
+        # Run the tracer
+        env = os.environ.copy()
+        env['CUDA_INJECTION64_PATH'] = os.path.join(
+            tracer_tool_path, 'tracer_tool.so')
 
-    # Clear the traces directory
-    if os.path.exists(trace_path):
-        if delete:
-            for root, dirs, files in os.walk(trace_path, topdown=False):
-                for name in files:
-                    os.remove(os.path.join(root, name))
-                for name in dirs:
-                    os.rmdir(os.path.join(root, name))
-        # look for trace_path/kernelslist.g
-        elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
+        # Check if the program exists
+        if not os.path.exists(self.program) and not self.program in ["python", "python3", "torchrun"]:
+            raise FileNotFoundError(f"Program not found: {self.program}")
+
+        # Use original working directory instead of log file path
+        subprocess.run([self.program] + self.program_args, env=env, cwd=self.log_file_path)
+
+        # Process the traces
+        print("Processing traces...")
+        subprocess.run([
+            os.path.join(tracer_tool_path, 'traces-processing',
+                         'post-traces-processing'),
+            os.path.join(trace_path, 'kernelslist')
+        ])
+
+        # Delete the .trace files to save space
+        for trace_file in os.listdir(trace_path):
+            if trace_file.endswith('.trace'):
+                os.remove(os.path.join(trace_path, trace_file))
+        print(
+            f"Traces from {self.program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
+        return trace_path
+
+    def run_accel_sim(self):
+        """
+        Run the Accel-Sim simulator on the generated traces.
+        """
+        # Get and set the environment variables
+        env = os.environ.copy()
+        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        ld_library_path = env.get('LD_LIBRARY_PATH', '')
+        accel_sim_root = os.path.join(
+            project_root, 'backend', 'accel-sim', 'gpu-simulator')
+        env['ACCELSIM_ROOT'] = accel_sim_root
+        gpgpusim_root = os.path.join(accel_sim_root, 'gpgpu-sim')
+        gpgpusim_config = env.get(
+            'GPGPUSIM_CONFIG', 'gcc-11.4.0/cuda-11080/release')
+        ld_library_path = re.sub(
+            rf'{re.escape(gpgpusim_root)}/lib/[0-9]+/(debug|release):', '', ld_library_path)
+        ld_library_path = f"{gpgpusim_root}/lib/{gpgpusim_config}:{ld_library_path}"
+        env['LD_LIBRARY_PATH'] = ld_library_path
+
+        # Set arguments for the simulator
+        accel_sim_exec = os.path.join(
+            accel_sim_root, 'bin', 'release', 'accel-sim.out')
+        trace_path = os.path.join(
+            self.log_file_path, 'traces', 'kernelslist.g')
+        gpgpusim_config = os.path.join(
+            gpgpusim_root, 'configs', 'tested-cfgs', self.arch, 'gpgpusim.config')
+        accel_sim_config = os.path.join(
+            accel_sim_root, 'configs', 'tested-cfgs', self.arch, 'trace.config')
+        cmd = [
+            accel_sim_exec,
+            '-trace', trace_path,
+            '-config', gpgpusim_config,
+            '-config', accel_sim_config
+        ]
+        cmd_str = ' '.join(cmd)
+
+        cache_log_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.sim_cache.log")
+        main_log_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.sim.log")
+
+        env['CMD_STR'] = cmd_str
+        env['LOG_FILE_NAME'] = self.log_file_name
+        env['LOG_FILE_PATH'] = self.log_file_path
+        if self.verbose:
+            env['VERBOSE'] = '1'
+
+        # Execute run_accel_sim.sh from current directory
+        exec_script = os.path.join(os.path.dirname(
+            os.path.realpath(__file__)), 'run_accel_sim.sh')
+        subprocess.run(exec_script, shell=True, env=env)
+
+    def run_sampling(self):
+        """
+        Run the program with kernel sampling using principal kernel selection (PKS).
+        """
+        runner = NsightNVBitRunner()
+        runner.init_from_params(
+            program_name=self.program,
+            program_args=self.program_args,
+            log_file_name=self.log_file_name,
+            log_file_path=self.log_file_path
+        )
+        ncu_output_file = runner.run_ncu(dry_run=False)
+        pks = PrincipalKernelSelector(ncu_output_file)
+        trace_path = os.path.join(
+            self.log_file_path, 'traces', 'kernelslist.g')
+        old_trace_path = os.path.join(
+            self.log_file_path, 'traces', 'kernelslist.old.g')
+        # If old_trace_path exists, then the program has already been run with sampling
+        if os.path.exists(old_trace_path) and os.path.exists(trace_path):
             print(
-                f"Traces from {program} have already been generated and saved to {trace_path}")
-            return trace_path
+                f"Traces from {self.program} have already been generated and saved to {trace_path}")
+            if self.delete:
+                os.remove(old_trace_path)
+            else:
+                return trace_path
+        # Copy the existing kernelslist.g file to kernelslist.old.g
+        if os.path.exists(trace_path):
+            os.rename(trace_path, os.path.join(
+                self.log_file_path, 'traces', 'kernelslist.old.g'))
+        pks.run_pks(trace_path)
+        return trace_path
 
-    os.makedirs(trace_path, exist_ok=True)
-
-    # Run the tracer
-    env = os.environ.copy()
-    env['CUDA_INJECTION64_PATH'] = os.path.join(tracer_tool_path, 'tracer_tool.so')
-    subprocess.run([program] + args, cwd=log_config[1], env=env)
-
-    # Process the traces
-    subprocess.run([
-        os.path.join(tracer_tool_path, 'traces-processing',
-                     'post-traces-processing'),
-        os.path.join(trace_path, 'kernelslist')
-    ])
-
-    # Delete the .trace files to save space
-    for trace_file in os.listdir(trace_path):
-        if trace_file.endswith('.trace'):
-            os.remove(os.path.join(trace_path, trace_file))
-
-    print(
-        f"Traces from {program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
-    return trace_path
-
-
-def run_accel_sim(program, args, log_config, arch="SM89_RTX4090", verbose=False):
-    # Get and set the environment variables
-    log_file_name, log_file_path = log_config
-    env = os.environ.copy()
-    project_root = os.getenv('PROJECT_ROOT', '/gainsight')
-    ld_library_path = env.get('LD_LIBRARY_PATH', '')
-    accel_sim_root = env.get('ACCELSIM_ROOT', os.path.join(
-        project_root, 'backend', 'accel-sim', 'gpu-simulator'))
-    gpgpusim_root = env.get(
-        'GPGPUSIM_ROOT', os.path.join(accel_sim_root, 'gpgpu-sim'))
-    gpgpusim_config = env.get(
-        'GPGPUSIM_CONFIG', 'gcc-11.4.0/cuda-11080/release')
-    ld_library_path = re.sub(
-        rf'{re.escape(gpgpusim_root)}/lib/[0-9]+/(debug|release):', '', ld_library_path)
-    ld_library_path = f"{gpgpusim_root}/lib/{gpgpusim_config}:{ld_library_path}"
-    env['LD_LIBRARY_PATH'] = ld_library_path
-
-    # Set arguments for the simulator
-    accel_sim_exec = os.path.join(
-        accel_sim_root, 'bin', 'release', 'accel-sim.out')
-    trace_path = os.path.join(log_file_path, 'traces', 'kernelslist.g')
-    gpgpusim_config = os.path.join(
-        gpgpusim_root, 'configs', 'tested-cfgs', arch, 'gpgpusim.config')
-    accel_sim_config = os.path.join(
-        accel_sim_root, 'configs', 'tested-cfgs', arch, 'trace.config')
-    cmd = [
-        accel_sim_exec,
-        '-trace', trace_path,
-        '-config', gpgpusim_config,
-        '-config', accel_sim_config
-    ]
-    cmd_str = ' '.join(cmd)
-
-    cache_log_path = os.path.join(log_file_path, f"{log_file_name}.sim_cache.log")
-    main_log_path = os.path.join(log_file_path, f"{log_file_name}.sim.log")
-
-    env['CMD_STR'] = cmd_str
-    env['LOG_FILE_NAME'] = log_file_name
-    env['LOG_FILE_PATH'] = log_file_path
-    if verbose:
-        env['VERBOSE'] = '1'
-
-    # Execute run_accel_sim.sh from current directory
-    # exec_script = os.path.join(project_root, 'backend', 'python-scripts', 'run_accel_sim.sh')
-    exec_script = os.path.join(os.path.dirname(
-        os.path.realpath(__file__)), 'run_accel_sim.sh')
-    subprocess.run(exec_script, shell=True, env=env)
-
-
-def run_sampling(program, args, log_config, delete=False):
-    runner = NsightNVBitRunner(program, args, log_config)
-    ncu_output_file = runner.run_ncu(dry_run=False)
-    pks = PrincipalKernelSelector(ncu_output_file)
-    trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.g')
-    old_trace_path = os.path.join(log_config[1], 'traces', 'kernelslist.old.g')
-    # If old_trace_path exists, then the program has already been run with sampling
-    if os.path.exists(old_trace_path) and os.path.exists(trace_path):
-        print(
-            f"Traces from {program} have already been generated and saved to {trace_path}")
-        if delete:
-            os.remove(old_trace_path)
-        else:
-            return trace_path
-    # Copy the existing kernelslist.g file to kernelslist.old.g
-    if os.path.exists(trace_path):
-        os.rename(trace_path, os.path.join(
-            log_config[1], 'traces', 'kernelslist.old.g'))
-    pks.run_pks(trace_path)
-    return trace_path
-
-
-def run_post_processing(log_config, histogram=False):
-    cache_log_path = os.path.join(log_config[1], f"{log_config[0]}.sim_cache.log")
-    if histogram:
-        # Print to stderr
-        print(f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
-        print(
-            f"Use Ctrl+Z to stop the program and check the histograms in {log_config[1]}.", file=sys.stderr)
-    run_parser(log_config[1], log_config[0], histogram)
-    return
+    def run_post_processing(self, histogram=False):
+        """
+        Run the post-processing step to generate the simulation results.
+        """
+        cache_log_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.sim_cache.log")
+        if histogram:
+            # Print to stderr
+            print(
+                f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
+            print(
+                f"Use Ctrl+Z to stop the program and check the histograms in {self.log_file_path}.", file=sys.stderr)
+        simulation_parser.run_parser(
+            self.log_file_path, self.log_file_name, histogram)
+        return
 
 
 if __name__ == "__main__":
     cmd_args = parse_args()
-    # Print the arguments
-    program = os.path.abspath(cmd_args.program)
-    output_program_name = os.path.basename(cmd_args.program)
-    args = cmd_args.args
-    # If the program is python3, we need to use sys.executable
-    if cmd_args.program in ["python3", "python", "torchrun"]:
-        program = sys.executable
-        output_program_name = os.path.basename(args[0]).replace(".py", "")
-    # If the program is a .py file, we need to use sys.executable
-    if cmd_args.program.endswith(".py"):
-        output_program_name = os.path.basename(program).replace(".py", "")
-        args = [program] + args
-        program = sys.executable
 
-    log_config = get_output_names(output_program_name)
+    # Convert program to absolute path if it's not a standard command
+    program = cmd_args.program
+    if not program in ["python", "python3", "torchrun"] and not os.path.isabs(program):
+        program = os.path.abspath(program)
 
-    # Print the arguments
+    runner = AccelSimRunner(
+        program,
+        cmd_args.args,
+        arch=cmd_args.arch,
+        verbose=cmd_args.verbose,
+        delete=cmd_args.delete
+    )
+
+    # Print the configuration
     print("*" * 27 + " Profiling Configuration " + "*" * 27)
-    print(f"Running program: {program} with arguments: {' '.join(args)}")
-    print(f"Output program name: {output_program_name}")
+    print(
+        f"Running program: {runner.program} with arguments: {' '.join(runner.program_args)}")
     print(f"Sample: {cmd_args.sample}")
-    print(f"Log file name: {log_config[0]}")
-    print(f"Log file path: {log_config[1]}")
+    print(f"Log file name: {runner.log_file_name}")
+    print(f"Log file path: {runner.log_file_path}")
     print("*" * 80 + "\n")
-    print(f"NOTE: Run source f{os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
+    print(f"NOTE: Run source {os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
 
-    run_tracer(program, args, log_config, cmd_args.delete)
+    # Run the tracer to generate SASS traces
+    runner.run_tracer()
 
+    # If sampling is enabled, run principal kernel selection
     if cmd_args.sample:
-        run_sampling(program, args, log_config, cmd_args.delete)
+        runner.run_sampling()
 
-    run_accel_sim(program, args, log_config, cmd_args.arch, cmd_args.verbose)
-    run_post_processing(log_config, cmd_args.histogram)
+    # Run Accel-Sim simulator on the traces
+    runner.run_accel_sim()
+
+    # Generate the simulation results
+    runner.run_post_processing(cmd_args.histogram)

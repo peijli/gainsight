@@ -420,7 +420,8 @@ def get_correspondence_table(results, mangled):
 if __name__ == "__main__":
     # Parse command-line arguments and read input files
     args = parse_arguments()
-    runner = NsightNVBitRunner(args.program, args.args, args.mangled)
+    runner = NsightNVBitRunner()
+    runner.init_from_program(args.program, args.args, args.mangled)
     log_file_full_path = os.path.join(
         runner.log_file_path, runner.log_file_name)
     ncu_input_file = log_file_full_path + ".ncu-rep"
