@@ -28,7 +28,7 @@ import subprocess
 
 # Local imports
 from simulation_parser import SimulationParser, run_parser
-from launch_ncu import NsightNVBitRunner
+from nsight_nvbit import NsightNVBitRunner
 from pks import PrincipalKernelSelector
 
 

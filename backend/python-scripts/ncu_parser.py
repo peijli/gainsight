@@ -41,6 +41,7 @@ import seaborn as sns
 import argparse
 import ncu_report
 import math
+from nsight_nvbit import NsightNVBitRunner
 
 # Constants for GPU architecture
 # Default values for Hopper GPU
