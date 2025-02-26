@@ -22,3 +22,5 @@ backend/accel-sim/gpu-simulator/extern
 backend/accel-sim/util/tracer_nvbit/nvbit_release
 *.o
 *.so
+.tmp
+.tmp/

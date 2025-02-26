@@ -62,8 +62,8 @@ def parse_args():
     parser = argparse.ArgumentParser(description='Profile program with NVIDIA Nsight Compute CLI')
     parser.add_argument('program', type=str, help='Program to profile')
     parser.add_argument('args', nargs=argparse.REMAINDER, help='Arguments to the program')
-    parser.add_argument('--ncu', action='store_true', help='Run Nsight Compute', default=False)
-    parser.add_argument('--nvbit', action='store_true', help='Run NVBit', default=False)
+    parser.add_argument('--ncu', action='store_true', help='Run Nsight Compute', default=True)
+    parser.add_argument('--nvbit', action='store_true', help='Run NVBit', default=True)
     parser.add_argument('--dry-run', action='store_true', help='Print the command without running it', default=False)
     args = parser.parse_args()
     # Return usage information if neither Nsight Compute nor NVBit is specified
@@ -159,14 +159,18 @@ class NsightNVBitRunner:
             subprocess.run(['make', '-C', os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit')])
         log_file_name, log_file_path = self.log_config
         nvbit_output_file = os.path.join(log_file_path, f"{log_file_name}.nvbit")
-        nvbit_env = {
+        nvbit_env = os.environ.copy()
+        nvbit_env_dict = {
             'NOBANNER': '1',
             'MANGLED_NAMES': '1',
             'CUDA_INJECTION64_PATH': nvbit_lib,
             'PATH': os.getenv('CUDA_INSTALL_PATH', '/usr/local/cuda') + '/bin:' + os.getenv('PATH', '')
         }
-        nvbit_env_str = ' '.join([f'{k}={v}' for k, v in nvbit_env.items()])
-        print(f"Running NVBit with the following command: {nvbit_env_str} {self.program} {' '.join(self.args)}")
+        for key, value in nvbit_env_dict.items():
+            nvbit_env[key] = value
+        nvbit_env_str = ' '.join([f'{k}={v}' for k, v in nvbit_env_dict.items()])
+        print(f"Running NVBit with the following command: \
+              {nvbit_env_str} {self.program} {' '.join(self.args)}")
         if not dry_run:
             with open(nvbit_output_file, 'w') as log_file:
                 subprocess.run([self.program] + self.args, stdout=log_file, stderr=subprocess.STDOUT, env=nvbit_env)
@@ -206,11 +210,15 @@ class NsightNVBitRunner:
             '--rename-kernels', 'off',
             '--replay-mode', 'kernel',
         ]
+        temp_dir = os.path.join(os.getenv('PROJECT_ROOT', '.'), '.tmp')
+        os.makedirs(temp_dir, exist_ok=True)
+        ncu_env = os.environ.copy()
+        ncu_env['TMPDIR'] = temp_dir
         cmd = [ncu] + ncu_args + ['--metrics', self.get_metrics()] + export_args + [self.program] + self.args
         print(f"Running Nsight Compute with the following command: {' '.join(cmd)}")
         if not dry_run:
             with open(ncu_log_file, 'w') as log_file:
-                subprocess.run(cmd, stdout=log_file, stderr=subprocess.STDOUT)
+                subprocess.run(cmd, stdout=log_file, stderr=subprocess.STDOUT, env=ncu_env)
             print(f"Check {ncu_output_file} for the Nsight Compute report")
         return ncu_output_file
 
