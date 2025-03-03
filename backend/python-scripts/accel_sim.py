@@ -268,10 +268,13 @@ class AccelSimRunner:
             env['VERBOSE'] = '1'
         
         # Run the simulator
+        script = """#!/usr/bin/env bash
+        source $ACCELSIM_ROOT/setup_environment.sh;
+        stdbuf -oL -eL $CMD_STR
+        """
+        
         process = subprocess.Popen(
-            os.path.join(os.path.dirname(
-                os.path.realpath(__file__)), 'run_accel_sim.sh'),
-            shell=True,
+            ['bash', '-c', script],
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

@@ -64,7 +64,7 @@ from nsight_nvbit import NsightNVBitRunner
 # Constants for GPU architecture
 # Default values for Hopper GPU
 # Lovelace GPU has frequency of 2235 MHz
-GPU_FREQ = int(os.getenv('GPU_FREQ', 1095))
+GPU_FREQ = int(os.getenv('GPU_FREQ', 2235))
 L1_CACHE_SIZE = int(os.getenv('L1_CACHE_SIZE', 256 * 1024)
                     )  # Lovelace GPU has 128 KB L1 cache
 # Lovelace GPU has 72 MB L2 cache
@@ -93,10 +93,6 @@ def parse_arguments():
     parser.add_argument('program', type=str, help='Program to profile')
     parser.add_argument('args', nargs=argparse.REMAINDER,
                         help='Arguments to the program')
-    # parser.add_argument('--ncu', action='store_true',
-    #                     help='Run Nsight Compute', default=True)
-    # parser.add_argument('--nvbit', action='store_true',
-    #                     help='Run NVBit', default=True)
     parser.add_argument('--dry-run', action='store_true',
                         help='Print the command without running it', default=False)
     parser.add_argument("--mangled", action="store_true",
