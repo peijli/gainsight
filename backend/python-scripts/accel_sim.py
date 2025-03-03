@@ -99,6 +99,12 @@ def parse_args():
         action="store_true",
         default=False
     )
+    parser.add_argument(
+        "--rename",
+        help="Rename the log file",
+        type=str,
+        default=None
+    )
     parser.add_argument("program", help="The program to profile", type=str)
     parser.add_argument(
         "args",
@@ -111,7 +117,7 @@ def parse_args():
 
 
 class AccelSimRunner:
-    def __init__(self, program, args, arch="SM89_RTX4090", verbose=False, delete=False):
+    def __init__(self, program, args, arch="SM89_RTX4090", verbose=False, delete=False, rename=None):
         """
         Initialize the AccelSimRunner with the program, arguments, and log configuration.
         """
@@ -137,7 +143,10 @@ class AccelSimRunner:
             output_program_name = os.path.basename(program).replace(".py", "")
             self.program_args = [os.path.abspath(program)] + args
             self.program = sys.executable
+        if rename:
+            output_program_name = rename
 
+        # Generate a timestamp for the log file name
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.log_file_name = f"{output_program_name}_{timestamp}"
         self.log_file_path = os.path.join(
@@ -367,7 +376,8 @@ if __name__ == "__main__":
         cmd_args.args,
         arch=cmd_args.arch,
         verbose=cmd_args.verbose,
-        delete=cmd_args.delete
+        delete=cmd_args.delete,
+        rename=cmd_args.rename
     )
 
     # Print the configuration
