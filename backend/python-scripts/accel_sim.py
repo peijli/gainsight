@@ -321,14 +321,21 @@ class AccelSimRunner:
             log_file_name=self.log_file_name,
             log_file_path=self.log_file_path
         )
-        ncu_output_file = runner.run_ncu(dry_run=False)
-        pks = PrincipalKernelSelector(ncu_output_file)
-        # Copy the existing kernelslist.g file to kernelslist.old.g
-        if os.path.exists(trace_path):
-            os.rename(trace_path, os.path.join(
-                self.log_file_path, 'traces', 'kernelslist.old.g'))
-        pks.run_pks(trace_path)
-        return trace_path
+        ncu_file = runner.run_ncu(dry_run=False)
+        try:
+            pks = PrincipalKernelSelector(
+                ncu_input_file=ncu_file,
+                output_dir=os.path.join(self.log_file_path, 'traces')
+            )
+            # Copy the existing kernelslist.g file to kernelslist.old.g
+            if os.path.exists(trace_path):
+                os.rename(trace_path, os.path.join(
+                    self.log_file_path, 'traces', 'kernelslist.old.g'))
+            pks.run_pks(trace_path)
+        except Exception as e:
+            print(f"Error: {e}")
+        finally:
+            return trace_path
 
     def run_post_processing(self, histogram=False):
         """
