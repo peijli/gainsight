@@ -50,7 +50,7 @@ class NsightNVBitRunner:
         output_program_name = os.path.basename(program_name)
         self.program_args = program_args
         self.mangled = mangled
-        if program_name == "python3" or program_name == "python" or program_name == "torchrun":
+        if program_name == "python" or program_name.startswith("python3") or program_name == "torchrun":
             self.program = sys.executable
             output_program_name = os.path.basename(
                 self.program_args[0]).replace(".py", "")

@@ -134,7 +134,8 @@ class AccelSimRunner:
 
         output_program_name = os.path.basename(program)
         # If the program is python3, we need to use sys.executable
-        if "python" in program or "torchrun" in program:
+        program_basename = os.path.basename(program)
+        if program_basename == "python" or program_basename.startswith("python3") or program_basename == "torchrun":
             output_program_name = os.path.basename(args[0]).replace(".py", "")
             self.program = sys.executable
             self.program_args[0] = os.path.abspath(args[0])
