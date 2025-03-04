@@ -50,7 +50,8 @@ from sklearn.cluster import KMeans
 from matplotlib import pyplot as plt
 
 # Local imports
-import ncu_report # type: ignore
+from ncu_import import import_ncu_report
+ncu_report = import_ncu_report()
 
 
 class PrincipalKernelSelector:

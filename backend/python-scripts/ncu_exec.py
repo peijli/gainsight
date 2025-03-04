@@ -49,17 +49,17 @@ Output:
 """
 
 # Import necessary libraries
-import os
+import os, sys
 import copy
-import csv
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import argparse
-import ncu_report
 import math
 from nsight_nvbit import NsightNVBitRunner
+from ncu_import import import_ncu_report
+ncu_report = import_ncu_report()
 
 # Constants for GPU architecture
 # Default values for Hopper GPU
