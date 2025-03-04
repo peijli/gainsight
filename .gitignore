@@ -17,6 +17,7 @@ condaenv*
 .tmp
 .tmp/
 *.log
+**/.ipynb_checkpoints
 
 # Specific backend files
 backend/ncu-nvbit/libnvbit.a
