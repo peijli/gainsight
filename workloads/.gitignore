@@ -1,0 +1,11 @@
+# Unused workloads
+cs-149-hw3
+cuda-samples
+data
+DeepBench
+long-range-arena
+online-softmax
+cuda-samples-11.8
+mlperf
+mlperf-inference
+mlperf-tiny

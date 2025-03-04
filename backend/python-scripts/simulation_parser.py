@@ -191,6 +191,7 @@ class SimulationParser:
                     if self.l1_cache_dict[address][1] is not None:
                         self.l1_lifetime_cycles.append(
                             self.l1_cache_dict[address][1] - self.l1_cache_dict[address][0])
+                        self.l1_lifetime_addresses.append(address)
                         # Reset the end cycle to None
                         self.l1_cache_dict[address][1] = None
                     # Update the start cycle to the current cycle
@@ -217,6 +218,7 @@ class SimulationParser:
                 return
             cycle = int(line.split("Cycle ")[1].split()[0].strip(":"))
             address = int(line.split("Address=")[1].split(",")[0], 16)
+            bank = int(line.split("MEMORY_SUBPARTITION_UNIT -")[1].split("-")[0].strip())
             if status == 2:  # Miss
                 if address not in self.l2_cache_dict:
                     self.l2_cache_dict[address] = [cycle, None]
@@ -225,6 +227,7 @@ class SimulationParser:
                     if self.l2_cache_dict[address][1] is not None:
                         self.l2_lifetime_cycles.append(
                             self.l2_cache_dict[address][1] - self.l2_cache_dict[address][0])
+                        self.l2_cache_lifetime_addresses.append(address)
                         self.l2_cache_dict[address][1] = None
                     self.l2_cache_dict[address][0] = cycle
             else:  # Hit
@@ -235,10 +238,11 @@ class SimulationParser:
                     self.l2_cache_dict[address][1] = cycle
 
             # Process the instruction type
-            if "Load" in line:
-                self.l2_load_count += 1
-            elif "Store" in line:
-                self.l2_store_count += 1
+            if bank == 0:  # only sample L2 bank 0
+                if "Load" in line:
+                    self.l2_load_count += 1
+                elif "Store" in line:
+                    self.l2_store_count += 1
 
     def parse_log_file(self):
         for line in self.log_lines:
@@ -409,12 +413,10 @@ class SimulationParser:
             "L2 Lifetime Median": l2_median / 1e3,
             "L2 Lifetime 90%-tile": l2_90 / 1e3,
             "L2 Lifetime Max": l2_max / 1e3,
-            # "l1_read_count": stats["l1_load_count"],
-            # "l1_write_count": stats["l1_store_count"],
-            # "l2_read_count": stats["l2_load_count"],
-            # "l2_write_count": stats["l2_store_count"],
-            # "read_count": stats["load_count"],
-            # "write_count": stats["store_count"],
+            "L1 Read Count": stats["l1_load_count"],
+            "L1 Write Count": stats["l1_store_count"],
+            "L2 Read Count": stats["l2_load_count"],
+            "L2 Write Count": stats["l2_store_count"],
             "L1 Read Frequency": stats["l1_load_frequency"] * 1e3,
             "L1 Write Frequency": stats["l1_store_frequency"] * 1e3,
             "L2 Read Frequency": stats["l2_load_frequency"] * 1e3,

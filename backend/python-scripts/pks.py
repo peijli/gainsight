@@ -27,6 +27,8 @@ In MICRO-54: 54th Annual IEEE/ACM International Symposium on Microarchitecture (
 Association for Computing Machinery, New York, NY, USA, 724–737. 
 https://doi.org/10.1145/3466752.3480100
 
+TODO: implement instruction count metric
+
 Typical usage:
     pks = PrincipalKernelSelector(
         ncu_input_file="path/to/report.ncu-rep",

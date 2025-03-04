@@ -1,16 +1,8 @@
-# Unused workloads
-workloads/cs-149-hw3
-workloads/cuda-samples
-workloads/data
-workloads/DeepBench
-workloads/long-range-arena
-workloads/online-softmax
-workloads/cuda-samples-11.8
-
 # Environment and cache directories
 .conda/
 .vscode/
 .idea/
+.venv/
 __pycache__/
 logs/
 logs
