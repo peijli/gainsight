@@ -219,6 +219,8 @@ class SimulationParser:
             cycle = int(line.split("Cycle ")[1].split()[0].strip(":"))
             address = int(line.split("Address=")[1].split(",")[0], 16)
             bank = int(line.split("MEMORY_SUBPARTITION_UNIT -")[1].split("-")[0].strip())
+            if bank != 0:
+                return
             if status == 2:  # Miss
                 if address not in self.l2_cache_dict:
                     self.l2_cache_dict[address] = [cycle, None]
@@ -238,11 +240,10 @@ class SimulationParser:
                     self.l2_cache_dict[address][1] = cycle
 
             # Process the instruction type
-            if bank == 0:  # only sample L2 bank 0
-                if "Load" in line:
-                    self.l2_load_count += 1
-                elif "Store" in line:
-                    self.l2_store_count += 1
+            if "Load" in line:
+                self.l2_load_count += 1
+            elif "Store" in line:
+                self.l2_store_count += 1
 
     def parse_log_file(self):
         for line in self.log_lines:

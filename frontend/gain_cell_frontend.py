@@ -17,32 +17,6 @@
  limitations under the License.
 """
 
-"""
-self.kernel_df
-Index(['Kernel ID', 'Mangled Names', 'L1 Lifetime', 'L1 Lifetime Median',
-       'L1 Lifetime 90%-tile', 'L1 Lifetime Max', 'L2 Lifetime',
-       'L2 Lifetime Median', 'L2 Lifetime 90%-tile', 'L2 Lifetime Max',
-       'L1 Read Count', 'L1 Write Count', 'L2 Read Count', 'L2 Write Count',
-       'L1 Read Frequency', 'L1 Write Frequency', 'L2 Read Frequency',
-       'L2 Write Frequency', 'L1 Utilization', 'L1 Size',
-       'L1 Unique Addresses', 'L2 Utilization', 'L2 Size',
-       'L2 Unique Addresses', 'Total Read Frequency', 'Total Write Frequency',
-       'Total Cycles'],
-      dtype='object')
-self.l1_df
-Index(['kernel_id', 'address', 'lifetime_cycles', 'lifetime_ns',
-       'lifetime_us'],
-      dtype='object')
-self.l2_df
-Index(['kernel_id', 'address', 'lifetime_cycles', 'lifetime_ns',
-       'lifetime_us'],
-      dtype='object')
-self.cluster_df
-Index(['Cluster ID', 'Kernel Count', 'Centroid Kernel ID',
-       'Centroid Kernel Name'],
-      dtype='object')
-"""
-
 import argparse
 import os, sys, json
 import numpy as np
@@ -389,17 +363,23 @@ if __name__ == "__main__":
     # parse command line arguments
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--profile_results_path", type=str, default=None)
+        "profile_results_path", type=str, nargs="?", default=None,
+        help="Path to the profile results CSV file")
     parser.add_argument(
-        "--simulation", action="store_true", default=True)
+        "--simulation", action="store_true", default=True,
+        help="Whether the logging results are from simulation")
     parser.add_argument(
-        "--sample", action="store_true", default=False)
+        "--sample", action="store_true", default=False,
+        help="Whether the logging results used sampling; --simulation must also be True")
     parser.add_argument(
-        "--cluster_path", type=str, default=None)
+        "--cluster_path", type=str, default=None,
+        help="Path to the cluster CSV file; --sample must also be True")
     parser.add_argument(
-        "--freq_retention_dict_path", type=str, default="simple_gc_list.json")
+        "--freq_retention_dict_path", type=str, default=None,
+        help="Path to the gain cell frequency retention dictionary")
     parser.add_argument(
-        "--output_path", type=str, default=None)
+        "--output_path", type=str, default=None,
+        help="Path to the output JSON file")
     args = parser.parse_args()
     
     # Get the project root directory from the environment variable
@@ -413,6 +393,11 @@ if __name__ == "__main__":
     # Get the output path
     if args.output_path is None:
         args.output_path = args.profile_results_path.split(".")[0] + ".frontend.json"
+        
+    # Get the gain cell frequency retention dictionary path
+    if args.freq_retention_dict_path is None:
+        args.freq_retention_dict_path = os.path.join(
+            project_root, "frontend/simple_gc_list.json")
     
     generate = GainCellFrontend(
         profile_results_path=args.profile_results_path,
