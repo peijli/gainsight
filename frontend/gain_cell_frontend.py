@@ -142,7 +142,6 @@ class GainCellFrontend:
             "hybrid_retention": hybrid_retention,
             "oxide_retention": oxide_retention
         }
-        print(self.freq_retention_dict)
 
     def _import_profile_data(self, profile_path: str, simulation: bool = True, 
                             sample: bool = False, cluster_path: str = None):
@@ -187,6 +186,7 @@ class GainCellFrontend:
                 "Centroid Kernel ID": self.kernel_df["Kernel ID"],
                 "Centroid Kernel Name": self.kernel_df["Mangled Names"]
             })
+            print(self.cluster_df)
             
     
     def analyze_write_freq(self, percentile=90):
