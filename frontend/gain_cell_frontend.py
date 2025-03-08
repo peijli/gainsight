@@ -18,16 +18,25 @@
 """
 
 import argparse
-import os, sys, json
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
+import json
+import os
 from datetime import datetime
 
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
 
-def _convert_to_json_serializable(obj):
-    """Convert NumPy types to native Python types for JSON serialization"""
+
+def _convert_to_json_serializable(obj: object) -> object:
+    """Convert NumPy types to native Python types for JSON serialization.
+
+    Arguments:
+        obj (dict or list): The object to convert.
+
+    Returns:
+        object: The converted object in a JSON serializable format.
+    """
     if isinstance(obj, (np.integer, np.int64)):
         return int(obj)
     elif isinstance(obj, (np.floating, np.float64)):
@@ -43,19 +52,38 @@ def _convert_to_json_serializable(obj):
 
 
 class GainCellFrontend:
-    def __init__(self, 
+    """Frontend class for analyzing gain cell memory behavior in GPU workloads.
+
+    This class processes profiling data from GPU workloads and analyzes
+    write frequencies, retention times, refresh rates, and area requirements
+    for different gain cell memory technologies.
+    """
+
+    def __init__(self,
                  profile_results_path: str,
                  simulation: bool = True,
                  sample: bool = False,
                  cluster_path: str = None,
-                 freq_retention_dict_path: str = "simple_gc_list.json",
-                 ):
+                 freq_retention_dict_path: str = "simple_gc_list.json") -> None:
+        """Initialize the GainCellFrontend with profiling data.
+
+        Arguments:
+            profile_results_path (str): Path to the profiling results CSV file.
+            simulation (bool): Whether the profiling results are from simulation.
+                Defaults to True.
+            sample (bool): Whether the profiling used sampling techniques.
+                Defaults to False.
+            cluster_path (str or None): Path to cluster data CSV file when using sampling.
+                Defaults to None.
+            freq_retention_dict_path (str): Path to the gain cell frequency retention dictionary.
+                Defaults to "simple_gc_list.json".
+        """
         # Constants
         # Lovelace GPU has frequency of 2235
         self.GPU_FREQ = int(os.getenv('GPU_FREQ', 2235))
         # Time in ns for one cycle
         self.CYCLE_TIME = 1e9 / (self.GPU_FREQ * 1e6)
-        
+
         # profile_results_path is in the form of
         # logs/generate/generate_2025-03-03_18-20-21.sim.csv
         # Get the workload name from the path
@@ -67,18 +95,19 @@ class GainCellFrontend:
             # Get the time from the path
             self.time = basename.split(".")[0].split("_")[-1]
         except:
-            print(f"Warning: Exception occurred while parsing the workload name from {basename}.")
+            print(
+                f"Warning: Exception occurred while parsing the workload name from {basename}.")
             self.workload_name = basename
             # Get the current date and time
             now = datetime.now()
             self.date = now.strftime("%Y-%m-%d")
             self.time = now.strftime("%H-%M-%S")
-        
+
         # Read in the gain cell dictionary
         self._import_gc_dict(freq_retention_dict_path)
-        self.silicon_ret_16nm = 77 # from Giterman
-        self.silicon_ret_5nm = 1 # from Shuhan
-        
+        self.silicon_ret_16nm = 77  # from Giterman
+        self.silicon_ret_5nm = 1  # from Shuhan
+
         # Heuristics for now
         self.gain_cell_size = {
             "sram": 0.242,
@@ -86,7 +115,7 @@ class GainCellFrontend:
             "hybrid": 0.125,
             "oxide": 0.192
         }
-        
+
         # Initialize profile result dataframes
         self.kernel_df = None
         self.l1_df = None
@@ -100,24 +129,21 @@ class GainCellFrontend:
             sample=self.sample,
             cluster_path=cluster_path
         )
-        
+
         # Assert that if cluster is True, simulation must also be True
         assert not (simulation == False and sample == True), \
             "If cluster is True, simulation must also be True"
-              
-    def _import_gc_dict(self, gc_list_path: str = "simple_gc_list.json"):
-        """
-        Import the gain cell dictionary from a JSON file.
 
-        Args:
+    def _import_gc_dict(self, gc_list_path: str = "simple_gc_list.json") -> None:
+        """Import the gain cell dictionary from a JSON file.
+
+        Arguments:
             gc_list_path (str): Path to the JSON file containing the gain cell list.
-
-        Returns:
-            dict: A dictionary containing the gain cell data.
+                Defaults to "simple_gc_list.json".
         """
         with open(gc_list_path, "r") as f:
             freq_retention_dict = json.load(f)
-            
+
         write_freq = [freq_retention_dict[i]["write_freq"]
                       for i in range(len(freq_retention_dict))]
         hybrid_retention = [freq_retention_dict[i]["hybrid_retention"]
@@ -135,7 +161,7 @@ class GainCellFrontend:
         # Convert retention time to microseconds
         hybrid_retention = hybrid_retention * 1e6
         oxide_retention = oxide_retention * 1e6
-        
+
         # Convert to Dict
         self.freq_retention_dict = {
             "write_freq": write_freq,
@@ -143,26 +169,37 @@ class GainCellFrontend:
             "oxide_retention": oxide_retention
         }
 
-    def _import_profile_data(self, profile_path: str, simulation: bool = True, 
-                            sample: bool = False, cluster_path: str = None):
+    def _import_profile_data(self, profile_path: str, simulation: bool = True,
+                             sample: bool = False, cluster_path: str = None) -> None:
+        """Import profiling data from CSV files.
+
+        Arguments:
+            profile_path (str): Path to the main profiling data CSV file.
+            simulation (bool): Whether the profiling data is from simulation.
+                Defaults to True.
+            sample (bool): Whether the profiling used sampling techniques.
+                Defaults to False.
+            cluster_path (str or None): Path to cluster data CSV file when using sampling.
+                Defaults to None.
+        """
         # Get the file name
         file_name = os.path.basename(profile_path).split(".")[0]
         # Get the directory name
         dir_name = os.path.dirname(profile_path)
-        
+
         kernel_dir = os.path.join(dir_name, file_name + ".sim.csv")
         l1_dir = os.path.join(dir_name, file_name + ".sim_l1.csv")
         l2_dir = os.path.join(dir_name, file_name + ".sim_l2.csv")
-        
+
         self.kernel_df = pd.read_csv(kernel_dir)
         self.l1_df = pd.read_csv(l1_dir)
         self.l2_df = pd.read_csv(l2_dir)
-        
+
         # Convert lifetime_ns to lifetime_us
         self.kernel_df = self.kernel_df.dropna()
         self.l1_df["lifetime_us"] = self.l1_df["lifetime_ns"] / 1e3
         self.l2_df["lifetime_us"] = self.l2_df["lifetime_ns"] / 1e3
-        
+
         if sample:
             if not cluster_path:
                 # Get the cluster data
@@ -176,7 +213,8 @@ class GainCellFrontend:
             for i in range(len(self.kernel_df)):
                 kernel_id = self.kernel_df["Kernel ID"][i]
                 self.kernel_df.loc[i, "Kernel Count"] = \
-                    self.cluster_df[self.cluster_df["Centroid Kernel ID"] == kernel_id]["Kernel Count"].values[0]
+                    self.cluster_df[self.cluster_df["Centroid Kernel ID"]
+                                    == kernel_id]["Kernel Count"].values[0]
         else:
             self.kernel_df["Kernel Count"] = np.ones(len(self.kernel_df))
             # Dummy values for cluster_df
@@ -187,20 +225,30 @@ class GainCellFrontend:
                 "Centroid Kernel Name": self.kernel_df["Mangled Names"]
             })
             print(self.cluster_df)
-            
-    
-    def analyze_write_freq(self, percentile=90):
+
+    def analyze_write_freq(self, percentile: int = 90) -> None:
+        """Analyze write frequency for L1 and L2 caches across all kernels.
+
+        Calculates max, percentile, and weighted average write frequencies.
+
+        Arguments:
+            percentile (int): The percentile value (e.g., 90 for 90th percentile).
+                Defaults to 90.
+        """
         # TODO: weigh write frequency calculation by kernel count
         self.l1_total_writes = np.sum([
-            self.kernel_df["L1 Write Count"][i] * self.kernel_df["Kernel Count"][i]
+            self.kernel_df["L1 Write Count"][i] *
+            self.kernel_df["Kernel Count"][i]
             for i in range(len(self.kernel_df))
         ])
         self.l2_total_writes = np.sum([
-            self.kernel_df["L2 Write Count"][i] * self.kernel_df["Kernel Count"][i]
+            self.kernel_df["L2 Write Count"][i] *
+            self.kernel_df["Kernel Count"][i]
             for i in range(len(self.kernel_df))
         ])
         self.total_time = self.CYCLE_TIME * np.sum([
-            self.kernel_df["Total Cycles"][i] * self.kernel_df["Kernel Count"][i]
+            self.kernel_df["Total Cycles"][i] *
+            self.kernel_df["Kernel Count"][i]
             for i in range(len(self.kernel_df))
         ])
         self.l1_write_freq = {
@@ -223,10 +271,12 @@ class GainCellFrontend:
         # Matching entries have the same value in l1_lifetimes_by_kernel and cluster_df["Centroid Kernel ID"]
         # Multiply by kernel count
         for kernel_id in l1_lifetimes_by_kernel.index:
-            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"] == kernel_id]["Kernel Count"].values[0]
+            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"]
+                                           == kernel_id]["Kernel Count"].values[0]
             l1_lifetimes_by_kernel[kernel_id] *= kernel_count
         for kernel_id in l2_lifetimes_by_kernel.index:
-            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"] == kernel_id]["Kernel Count"].values[0]
+            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"]
+                                           == kernel_id]["Kernel Count"].values[0]
             l2_lifetimes_by_kernel[kernel_id] *= kernel_count
         self.l1_lifetimes_weighted = np.sum(l1_lifetimes_by_kernel)
         self.l2_lifetimes_weighted = np.sum(l2_lifetimes_by_kernel)
@@ -235,22 +285,31 @@ class GainCellFrontend:
         print(f"L2 total writes: {self.l2_total_writes}")
         print(f"L1 write frequency: {self.l1_write_freq}")
         print(f"L2 write frequency: {self.l2_write_freq}")
-        
-    def analyze_retention(self):
+
+    def analyze_retention(self) -> None:
+        """Analyze retention times for different gain cell devices.
+
+        Computes and stores retention times (in microseconds) for different gain cell 
+        technologies (5nm Silicon, 16nm Silicon, Hybrid, Oxide) for both L1 and L2 caches.
+        """
         # Find the entries of hybrid_retention and oxide_retention with write_freq
         # greater than the L1 and L2 write frequencies
         if self.l1_write_freq["max"] > self.freq_retention_dict["write_freq"][-1]:
             print("Warning: L1 write frequency is greater than the maximum write frequency in the retention dictionary.")
-            l1_write_freq_index = len(self.freq_retention_dict["write_freq"]) - 1
+            l1_write_freq_index = len(
+                self.freq_retention_dict["write_freq"]) - 1
         else:
-            l1_write_freq_index = np.where(self.freq_retention_dict["write_freq"] >= self.l1_write_freq["max"])[0][0]
-            
+            l1_write_freq_index = np.where(
+                self.freq_retention_dict["write_freq"] >= self.l1_write_freq["max"])[0][0]
+
         if self.l2_write_freq["max"] > self.freq_retention_dict["write_freq"][-1]:
             print("Warning: L2 write frequency is greater than the maximum write frequency in the retention dictionary.")
-            l2_write_freq_index = len(self.freq_retention_dict["write_freq"]) - 1    
+            l2_write_freq_index = len(
+                self.freq_retention_dict["write_freq"]) - 1
         else:
-            l2_write_freq_index = np.where(self.freq_retention_dict["write_freq"] >= self.l2_write_freq["max"])[0][0] 
-            
+            l2_write_freq_index = np.where(
+                self.freq_retention_dict["write_freq"] >= self.l2_write_freq["max"])[0][0]
+
         self.l1_gc_retention = {
             "5nm Silicon": self.silicon_ret_5nm,
             "16nm Silicon": self.silicon_ret_16nm,
@@ -264,41 +323,65 @@ class GainCellFrontend:
             "Oxide": self.freq_retention_dict["oxide_retention"][l2_write_freq_index],
         }
         # TODO: What command line outputs should be printed?
-        
-    def analyze_refresh(self):
+
+    def analyze_refresh(self) -> None:
+        """Analyze refresh requirements for different gain cell technologies.
+
+        Calculates the number of refresh operations required for each gain cell
+        technology for both L1 and L2 caches across all kernels.
+        """
         self.l1_refreshes = np.zeros(len(self.l1_gc_retention))
-        self.l2_refreshes = np.zeros(len(self.l2_gc_retention))    
-        
+        self.l2_refreshes = np.zeros(len(self.l2_gc_retention))
+
         for l1_key, l2_key, i in zip(self.l1_gc_retention.keys(), self.l2_gc_retention.keys(), range(len(self.l1_refreshes))):
             # i is the index of the gain cell device under consideration
             # iterate through all kernels as recorded in the kernel_df
             for j in range(len(self.kernel_df)):
                 # j is the index of the kernel under consideration
                 # get all the L1 lifetime values for the kernel
-                l1_lifetime = self.l1_df[self.l1_df["kernel_id"] == self.kernel_df["Kernel ID"][j]]["lifetime_us"].to_numpy()
+                l1_lifetime = self.l1_df[self.l1_df["kernel_id"] ==
+                                         self.kernel_df["Kernel ID"][j]]["lifetime_us"].to_numpy()
                 # get all the L2 lifetime values for the kernel
-                l2_lifetime = self.l2_df[self.l2_df["kernel_id"] == self.kernel_df["Kernel ID"][j]]["lifetime_us"].to_numpy()
+                l2_lifetime = self.l2_df[self.l2_df["kernel_id"] ==
+                                         self.kernel_df["Kernel ID"][j]]["lifetime_us"].to_numpy()
                 # get the L1 refreshes for the kernel
-                l1_refreshes = np.sum(np.floor(l1_lifetime / self.l1_gc_retention[l1_key]))
+                l1_refreshes = np.sum(
+                    np.floor(l1_lifetime / self.l1_gc_retention[l1_key]))
                 # get the L2 refreshes for the kernel
-                l2_refreshes = np.sum(np.floor(l2_lifetime / self.l2_gc_retention[l2_key]))
+                l2_refreshes = np.sum(
+                    np.floor(l2_lifetime / self.l2_gc_retention[l2_key]))
                 # update the L1 and L2 refreshes for the gain cell device
-                self.l1_refreshes[i] += l1_refreshes * self.kernel_df["Kernel Count"][j]
-                self.l2_refreshes[i] += l2_refreshes * self.kernel_df["Kernel Count"][j]
-                    
+                self.l1_refreshes[i] += l1_refreshes * \
+                    self.kernel_df["Kernel Count"][j]
+                self.l2_refreshes[i] += l2_refreshes * \
+                    self.kernel_df["Kernel Count"][j]
+
         # print the results
-        print(f"L1 refreshes for each gain cell device for total of {self.l1_lifetimes_weighted} lifetimes:")
+        print(
+            f"L1 refreshes for each gain cell device for total of {self.l1_lifetimes_weighted} lifetimes:")
         for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
-            print(f"\t{cell}: {refreshes}, or {refreshes / self.l1_lifetimes_weighted:.2%} of total")
-        print(f"L2 refreshes for each gain cell device for total writes of {self.l2_lifetimes_weighted} lifetimes:")
+            print(
+                f"\t{cell}: {refreshes}, or {refreshes / self.l1_lifetimes_weighted:.2%} of total")
+        print(
+            f"L2 refreshes for each gain cell device for total writes of {self.l2_lifetimes_weighted} lifetimes:")
         for cell, refreshes in zip(self.l2_gc_retention.keys(), self.l2_refreshes):
-            print(f"\t{cell}: {refreshes}, or {refreshes / self.l2_lifetimes_weighted:.2%} of total")
-                    
-    def analyze_area(self, block_size=32, area_efficiency=0.6):
+            print(
+                f"\t{cell}: {refreshes}, or {refreshes / self.l2_lifetimes_weighted:.2%} of total")
+
+    def analyze_area(self, block_size: int = 32, area_efficiency: float = 0.6) -> None:
+        """Analyze area requirements for different gain cell technologies.
+
+        Calculates the area required for L1 and L2 caches implemented with
+        different gain cell technologies.
+
+        Arguments:
+            block_size (int): The block size in bytes. Defaults to 32.
+            area_efficiency (float): The area efficiency factor. Defaults to 0.6.
+        """
         # Get the number of unique addresses for L1 and L2 caches for each kernel
         l1_unique_addresses = self.kernel_df["L1 Unique Addresses"].to_numpy()
         l2_unique_addresses = self.kernel_df["L2 Unique Addresses"].to_numpy()
-        
+
         # Number of bits for L1 and L2 caches
         l1_bits = np.max(l1_unique_addresses) * block_size * 8
         l2_bits = np.max(l2_unique_addresses) * block_size * 8
@@ -308,15 +391,17 @@ class GainCellFrontend:
         # Print out the results in kilobytes
         print(f"L1 cache size: {l1_rounded / 1024 / 8:.1f} KB")
         print(f"L2 cache size: {l2_rounded / 1024 / 8:.1f} KB")
-        
+
         # Calculate the area for each gain cell device
         self.l1_area = np.zeros(len(self.gain_cell_size))
         self.l2_area = np.zeros(len(self.gain_cell_size))
-        
+
         for i, cell in enumerate(self.gain_cell_size.keys()):
-            self.l1_area[i] = l1_rounded * self.gain_cell_size[cell] / area_efficiency
-            self.l2_area[i] = l2_rounded * self.gain_cell_size[cell] / area_efficiency
-            
+            self.l1_area[i] = l1_rounded * \
+                self.gain_cell_size[cell] / area_efficiency
+            self.l2_area[i] = l2_rounded * \
+                self.gain_cell_size[cell] / area_efficiency
+
         # Print out the results in um^2
         print(f"L1 cache area for each gain cell device:")
         for cell, area in zip(self.gain_cell_size.keys(), self.l1_area):
@@ -324,8 +409,13 @@ class GainCellFrontend:
         print(f"L2 cache area for each gain cell device:")
         for cell, area in zip(self.gain_cell_size.keys(), self.l2_area):
             print(f"\t{cell}: {area:.2f} um^2")
-    
-    def __dict__(self):
+
+    def __dict__(self) -> dict:
+        """Convert the analysis results to a dictionary.
+
+        Returns:
+            dict: A dictionary containing all the analysis results.
+        """
         l1_refreshes_dict, l2_refreshes_dict = {}, {}
         for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
             l1_refreshes_dict[cell] = refreshes
@@ -350,16 +440,25 @@ class GainCellFrontend:
             "L2 Area": l2_area_dict
         }
         return _convert_to_json_serializable(result)
-        
+
     def run(self) -> dict:
+        """Run the complete analysis pipeline.
+
+        Executes all analysis methods in sequence: write frequency analysis,
+        retention analysis, refresh analysis, and area analysis.
+
+        Returns:
+            dict: A dictionary containing all the analysis results.
+        """
         self.analyze_write_freq()
         self.analyze_retention()
         self.analyze_refresh()
         self.analyze_area()
         return self.__dict__()
 
+
 if __name__ == "__main__":
-    
+
     # parse command line arguments
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -381,7 +480,7 @@ if __name__ == "__main__":
         "--output_path", type=str, default=None,
         help="Path to the output JSON file")
     args = parser.parse_args()
-    
+
     # Get the project root directory from the environment variable
     project_root = os.getenv("PROJECT_ROOT", os.path.abspath(
         os.path.join(os.getcwd(), "..")))
@@ -389,16 +488,17 @@ if __name__ == "__main__":
     if args.profile_results_path is None:
         args.profile_results_path = os.path.join(
             project_root, "logs/generate/generate_2025-03-03_18-20-21.sim.csv")
-        
+
     # Get the output path
     if args.output_path is None:
-        args.output_path = args.profile_results_path.split(".")[0] + ".frontend.json"
-        
+        args.output_path = args.profile_results_path.split(".")[
+            0] + ".frontend.json"
+
     # Get the gain cell frequency retention dictionary path
     if args.freq_retention_dict_path is None:
         args.freq_retention_dict_path = os.path.join(
             project_root, "frontend/simple_gc_list.json")
-    
+
     generate = GainCellFrontend(
         profile_results_path=args.profile_results_path,
         simulation=args.simulation,

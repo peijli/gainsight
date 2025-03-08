@@ -1,0 +1,20 @@
+{
+    "sram": {
+        "area": 0.0517,
+        "power": 6.32
+    },
+    "silicon": {
+        "area": 0.0217,
+        "power": 2.1
+    },
+    "hybrid": {
+        "area": 0.0117,
+        "power": 5.36
+    },
+    "planar_oxide": {
+        "area": 0.0623
+    },
+    "stacked_oxide": {
+        "area": 0.0209
+    } 
+}
