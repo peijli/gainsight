@@ -45,6 +45,11 @@
         "oxide_retention": 5.00E-05
     },
     {
+        "write_freq": 1.96E+09,
+        "hybrid_retention": 9.22E-06,
+        "oxide_retention": 2.18E-05
+    },
+    {
         "write_freq": 2.12E+09,
         "hybrid_retention": 6.80E-06,
         "oxide_retention": 5.00E-06
@@ -53,10 +58,5 @@
         "write_freq": 2.39E+09,
         "hybrid_retention": 1.68E-06,
         "oxide_retention": 5.00E-07
-    },
-    {
-        "write_freq": 1.96E+09,
-        "hybrid_retention": 9.22E-06,
-        "oxide_retention": 2.18E-05
     }
 ]

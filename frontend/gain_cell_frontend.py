@@ -64,7 +64,8 @@ class GainCellFrontend:
                  simulation: bool = True,
                  sample: bool = False,
                  cluster_path: str = None,
-                 freq_retention_dict_path: str = "simple_gc_list.json") -> None:
+                 freq_retention_dict_path: str = "simple_gc_list.json",
+                 area_power_dict_path: str = "area_power.json") -> None:
         """Initialize the GainCellFrontend with profiling data.
 
         Arguments:
@@ -77,6 +78,8 @@ class GainCellFrontend:
                 Defaults to None.
             freq_retention_dict_path (str): Path to the gain cell frequency retention dictionary.
                 Defaults to "simple_gc_list.json".
+            area_power_dict_path (str): Path to the area and power dictionary.
+                Defaults to "area_power.json".
         """
         # Constants
         # Lovelace GPU has frequency of 2235
@@ -108,13 +111,15 @@ class GainCellFrontend:
         self.silicon_ret_16nm = 77  # from Giterman
         self.silicon_ret_5nm = 1  # from Shuhan
 
-        # Heuristics for now
-        self.gain_cell_size = {
-            "sram": 0.242,
-            "silicon": 0.242 * 0.52,  # approximated from Giterman
-            "hybrid": 0.125,
-            "oxide": 0.192
-        }
+        # Read in the area and power dictionary
+        self.gain_cell_size = {}
+        self.gain_cell_power = {}
+        with open(area_power_dict_path, "r") as f:
+            area_power_list = list(json.load(f).items())
+            self.gain_cell_size = {
+                i[0]: i[1].get("area", 0) for i in area_power_list}
+            self.gain_cell_power = {
+                i[0]: i[1].get("power", 0) for i in area_power_list}
 
         # Initialize profile result dataframes
         self.kernel_df = None
@@ -286,29 +291,39 @@ class GainCellFrontend:
         print(f"L1 write frequency: {self.l1_write_freq}")
         print(f"L2 write frequency: {self.l2_write_freq}")
 
-    def analyze_retention(self) -> None:
+    def analyze_retention(self, percentile: int = 100) -> None:
         """Analyze retention times for different gain cell devices.
 
         Computes and stores retention times (in microseconds) for different gain cell 
         technologies (5nm Silicon, 16nm Silicon, Hybrid, Oxide) for both L1 and L2 caches.
+        
+        Arguments:
+            percentile (int): The percentile value (e.g., 100 for 100th percentile) for evaluating write frequency.
+                Defaults to 100.
         """
+        
+        if percentile >= 100:
+            write_freq_key = "max"
+        else:
+            write_freq_key = f"{percentile}%-tile"
+        
         # Find the entries of hybrid_retention and oxide_retention with write_freq
         # greater than the L1 and L2 write frequencies
-        if self.l1_write_freq["max"] > self.freq_retention_dict["write_freq"][-1]:
+        if self.l1_write_freq[write_freq_key] > self.freq_retention_dict["write_freq"][-1]:
             print("Warning: L1 write frequency is greater than the maximum write frequency in the retention dictionary.")
             l1_write_freq_index = len(
                 self.freq_retention_dict["write_freq"]) - 1
         else:
             l1_write_freq_index = np.where(
-                self.freq_retention_dict["write_freq"] >= self.l1_write_freq["max"])[0][0]
+                self.freq_retention_dict["write_freq"] >= self.l1_write_freq[write_freq_key])[0][0]
 
-        if self.l2_write_freq["max"] > self.freq_retention_dict["write_freq"][-1]:
+        if self.l2_write_freq[write_freq_key] > self.freq_retention_dict["write_freq"][-1]:
             print("Warning: L2 write frequency is greater than the maximum write frequency in the retention dictionary.")
             l2_write_freq_index = len(
                 self.freq_retention_dict["write_freq"]) - 1
         else:
             l2_write_freq_index = np.where(
-                self.freq_retention_dict["write_freq"] >= self.l2_write_freq["max"])[0][0]
+                self.freq_retention_dict["write_freq"] >= self.l2_write_freq[write_freq_key])[0][0]
 
         self.l1_gc_retention = {
             "5nm Silicon": self.silicon_ret_5nm,
@@ -410,6 +425,88 @@ class GainCellFrontend:
         for cell, area in zip(self.gain_cell_size.keys(), self.l2_area):
             print(f"\t{cell}: {area:.2f} um^2")
 
+    def analyze_energy(self) -> None:
+        """Analyze eergy requirements for different gain cell technologies.
+
+        Calculates the eergy required for L1 and L2 caches implemented with
+        different gain cell technologies.
+        """
+        # Get the total number of reads and writes for L1 and L2 caches
+        l1_total_reads = np.sum([
+            self.kernel_df["L1 Read Count"][i] *
+            self.kernel_df["Kernel Count"][i]
+            for i in range(len(self.kernel_df))
+        ])
+        l2_total_reads = np.sum([
+            self.kernel_df["L2 Read Count"][i] *
+            self.kernel_df["Kernel Count"][i]
+            for i in range(len(self.kernel_df))
+        ])
+        l1_total_writes = np.sum([
+            self.kernel_df["L1 Write Count"][i] *
+            self.kernel_df["Kernel Count"][i]
+            for i in range(len(self.kernel_df))
+        ])
+        l2_total_writes = np.sum([
+            self.kernel_df["L2 Write Count"][i] *
+            self.kernel_df["Kernel Count"][i]
+            for i in range(len(self.kernel_df))
+        ])
+        
+        # Get the number of refreshes needed for L1 and L2 caches
+        l1_refreshes_dict, l2_refreshes_dict = {}, {}
+        for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
+            l1_refreshes_dict[cell] = refreshes
+        for cell, refreshes in zip(self.l2_gc_retention.keys(), self.l2_refreshes):
+            l2_refreshes_dict[cell] = refreshes
+            
+        self.l1_power = {
+            "sram": 0.0,
+            "silicon": 0.0,
+            "hybrid": 0.0,
+        }
+        
+        self.l2_power = {
+            "sram": 0.0,
+            "silicon": 0.0,
+            "hybrid": 0.0,
+        }
+            
+        # Calculate SRAM power  
+        self.l1_power["sram"] = (l1_total_reads + l1_total_writes) * \
+            self.gain_cell_power["sram"]
+        self.l2_power["sram"] = (l2_total_reads + l2_total_writes) * \
+            self.gain_cell_power["sram"]
+            
+        # Calculate silicon power
+        self.l1_power["silicon"] = \
+            (l1_total_reads + l1_total_writes + \
+                2 * l1_refreshes_dict["5nm Silicon"]) * \
+            self.gain_cell_power["silicon"]
+        self.l2_power["silicon"] = \
+            (l2_total_reads + l2_total_writes + \
+                2 * l2_refreshes_dict["5nm Silicon"]) * \
+            self.gain_cell_power["silicon"]
+            
+        # Calculate hybrid power
+        self.l1_power["hybrid"] = \
+            (l1_total_reads + l1_total_writes + \
+                2 * l1_refreshes_dict["Hybrid"]) * \
+            self.gain_cell_power["hybrid"]
+
+        self.l2_power["hybrid"] = \
+            (l2_total_reads + l2_total_writes + \
+                2 * l2_refreshes_dict["Hybrid"]) * \
+            self.gain_cell_power["hybrid"]
+            
+        # Print out the results in uJ
+        print(f"L1 cache energy for each gain cell device:")
+        for cell, power in self.l1_power.items():
+            print(f"\t{cell}: {power:.2f} uJ")
+        print(f"L2 cache energy for each gain cell device:")
+        for cell, power in self.l2_power.items():
+            print(f"\t{cell}: {power:.2f} uJ")
+
     def __dict__(self) -> dict:
         """Convert the analysis results to a dictionary.
 
@@ -437,7 +534,9 @@ class GainCellFrontend:
             "L1 Refreshes": l1_refreshes_dict,
             "L2 Refreshes": l2_refreshes_dict,
             "L1 Area": l1_area_dict,
-            "L2 Area": l2_area_dict
+            "L2 Area": l2_area_dict,
+            "L1 Energy": self.l1_power,
+            "L2 Energy": self.l2_power,
         }
         return _convert_to_json_serializable(result)
 
@@ -451,9 +550,10 @@ class GainCellFrontend:
             dict: A dictionary containing all the analysis results.
         """
         self.analyze_write_freq()
-        self.analyze_retention()
+        self.analyze_retention(percentile=90)
         self.analyze_refresh()
         self.analyze_area()
+        self.analyze_energy()
         return self.__dict__()
 
 
@@ -477,6 +577,9 @@ if __name__ == "__main__":
         "--freq_retention_dict_path", type=str, default=None,
         help="Path to the gain cell frequency retention dictionary")
     parser.add_argument(
+        "--area_power_dict_path", type=str, default=None,
+        help="Path to the gain cell area and power dictionary")
+    parser.add_argument(
         "--output_path", type=str, default=None,
         help="Path to the output JSON file")
     args = parser.parse_args()
@@ -498,13 +601,19 @@ if __name__ == "__main__":
     if args.freq_retention_dict_path is None:
         args.freq_retention_dict_path = os.path.join(
             project_root, "frontend/simple_gc_list.json")
+    # Get the gain cell area and power dictionary path
+    if args.area_power_dict_path is None:
+        args.area_power_dict_path = os.path.join(
+            project_root, "frontend/area_power.json")
+        print(f"Using default area and power dictionary at {args.area_power_dict_path}")
 
     generate = GainCellFrontend(
         profile_results_path=args.profile_results_path,
         simulation=args.simulation,
         sample=args.sample,
         cluster_path=args.cluster_path,
-        freq_retention_dict_path=args.freq_retention_dict_path
+        freq_retention_dict_path=args.freq_retention_dict_path,
+        area_power_dict_path=args.area_power_dict_path
     )
     results = generate.run()
     # Write the results to a JSON file
