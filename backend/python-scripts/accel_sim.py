@@ -105,6 +105,12 @@ def parse_args():
         type=str,
         default=None
     )
+    parser.add_argument(
+        "--trace-only",
+        help="Only run the tracer and exit",
+        action="store_true",
+        default=False
+    )
     parser.add_argument("program", help="The program to profile", type=str)
     parser.add_argument(
         "args",
@@ -401,6 +407,11 @@ if __name__ == "__main__":
     # If sampling is enabled, run principal kernel selection
     if cmd_args.sample:
         runner.run_sampling()
+        
+    # If trace-only is enabled, exit after generating the traces
+    if cmd_args.trace_only:
+        print("Trace generation completed.")
+        sys.exit(0)
 
     # Run Accel-Sim simulator on the traces
     runner.run_accel_sim()
