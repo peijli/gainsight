@@ -331,11 +331,15 @@ class PrincipalKernelSelector:
         self.cluster_df["Centroid Kernel ID"] = pd.to_numeric(
             self.cluster_df["Centroid Kernel ID"], errors='coerce').fillna(-1).astype(int)
 
-    def generate_kernelslist(self) -> None:
+    def generate_kernelslist(self, delete: bool = False) -> None:
         """Generate a list file containing the selected representative kernels.
 
         Creates a kernelslist.g file in the output directory that lists the
         trace files corresponding to the selected centroid kernels.
+        
+        Args:
+            delete (bool): If True, deletes the traces that are not selected.
+                Defaults to False.
 
         Returns:
             None: Writes kernelslist.g to the output directory.
@@ -348,6 +352,17 @@ class PrincipalKernelSelector:
         with open(os.path.join(self.output_dir, "kernelslist.g"), "w") as f:
             for index in centroid_ids:
                 f.write(f"kernel-{index}.traceg\n")
+                
+        # Optionally delete non-centroid trace files
+        if delete:
+            # iterate over all files in the output directory
+            for filename in os.listdir(self.output_dir):
+                # check if the file is a trace file and not in the centroid list
+                if filename.startswith("kernel-") and filename.endswith(".traceg"):
+                    kernel_id = int(filename.split("-")[1].split(".")[0])
+                    if kernel_id not in centroid_ids:
+                        os.remove(os.path.join(self.output_dir, filename))
+                        print(f"Deleted {filename}")
 
     def generate_kernels_csv(self) -> None:
         """Generate CSV files containing the kernel and cluster data.
@@ -373,7 +388,7 @@ class PrincipalKernelSelector:
         cluster_df_to_export.to_csv(os.path.join(
             self.output_dir, "clusters.csv"), index=False)
 
-    def run_pks(self, output_file: str = None) -> None:
+    def run_pks(self, output_file: str = None, delete: bool = False) -> None:
         """Execute the complete Principal Kernel Selection workflow.
 
         Performs PCA, finds optimal cluster count, selects representative kernels,
@@ -382,6 +397,8 @@ class PrincipalKernelSelector:
         Args:
             output_file (str, optional): Path to the output kernelslist file. If None, 
                 will use the default path in output_dir.
+            delete (bool): If True, deletes the traces that are not selected.
+                Defaults to False.
 
         Returns:
             None: Generates output files with the results of the analysis.
@@ -412,7 +429,7 @@ class PrincipalKernelSelector:
                 os.makedirs(output_dir)
             self.output_dir = output_dir if output_dir else self.output_dir
 
-        self.generate_kernelslist()
+        self.generate_kernelslist(delete=delete)
         self.generate_kernels_csv()
 
         # Display results summary

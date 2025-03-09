@@ -111,6 +111,12 @@ def parse_args():
         action="store_true",
         default=False
     )
+    parser.add_argument(
+        "--sample-delete",
+        help="Delete traces that are not used for sampling",
+        action="store_true",
+        default=False
+    )
     parser.add_argument("program", help="The program to profile", type=str)
     parser.add_argument(
         "args",
@@ -184,7 +190,7 @@ class AccelSimRunner:
             # look for trace_path/kernelslist.g
             elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
                 print(
-                    f"Traces from {self.program} have already been generated and saved to {trace_path}")
+                    f"Processed traces from {self.program} have already been generated and saved to {trace_path}")
                 return trace_path
         os.makedirs(trace_path, exist_ok=True)
 
@@ -198,7 +204,12 @@ class AccelSimRunner:
             raise FileNotFoundError(f"Program not found: {self.program}")
 
         # Use original working directory instead of log file path
-        subprocess.run([self.program] + self.program_args, env=env, cwd=self.log_file_path)
+        # only run this if kernelslist does not exist
+        if not os.path.exists(os.path.join(trace_path, 'kernelslist')):
+            subprocess.run([self.program] + self.program_args, env=env, cwd=self.log_file_path)
+        else:
+            print(
+                f"Traces from {self.program} have already been generated and saved to {trace_path}")
 
         # Process the traces
         print("Processing traces...")
@@ -317,7 +328,7 @@ class AccelSimRunner:
         if self.verbose:
             verbose_log_file.close()
 
-    def run_sampling(self):
+    def run_sampling(self, sample_delete=False):
         """
         Run the program with kernel sampling using principal kernel selection (PKS).
         """
@@ -350,7 +361,7 @@ class AccelSimRunner:
             if os.path.exists(trace_path):
                 os.rename(trace_path, os.path.join(
                     self.log_file_path, 'traces', 'kernelslist.old.g'))
-            pks.run_pks(trace_path)
+            pks.run_pks(trace_path, delete=sample_delete)
         except Exception as e:
             print(f"Error: {e}")
         finally:
@@ -406,7 +417,7 @@ if __name__ == "__main__":
 
     # If sampling is enabled, run principal kernel selection
     if cmd_args.sample:
-        runner.run_sampling()
+        runner.run_sampling(cmd_args.sample_delete)
         
     # If trace-only is enabled, exit after generating the traces
     if cmd_args.trace_only:
