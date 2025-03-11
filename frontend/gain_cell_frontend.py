@@ -425,11 +425,14 @@ class GainCellFrontend:
         for cell, area in zip(self.gain_cell_size.keys(), self.l2_area):
             print(f"\t{cell}: {area:.2f} um^2")
 
-    def analyze_energy(self) -> None:
+    def analyze_energy(self, block_size: int = 32) -> None:
         """Analyze eergy requirements for different gain cell technologies.
 
         Calculates the eergy required for L1 and L2 caches implemented with
         different gain cell technologies.
+        
+        Arguments:
+            block_size (int): The block size in bytes. Defaults to 32.
         """
         # Get the total number of reads and writes for L1 and L2 caches
         l1_total_reads = np.sum([
@@ -474,30 +477,29 @@ class GainCellFrontend:
             
         # Calculate SRAM power  
         self.l1_power["sram"] = (l1_total_reads + l1_total_writes) * \
-            self.gain_cell_power["sram"]
+            self.gain_cell_power["sram"] * block_size * 8
         self.l2_power["sram"] = (l2_total_reads + l2_total_writes) * \
-            self.gain_cell_power["sram"]
+            self.gain_cell_power["sram"] * block_size * 8
             
         # Calculate silicon power
         self.l1_power["silicon"] = \
             (l1_total_reads + l1_total_writes + \
                 2 * l1_refreshes_dict["5nm Silicon"]) * \
-            self.gain_cell_power["silicon"]
+            self.gain_cell_power["silicon"] * block_size * 8
         self.l2_power["silicon"] = \
             (l2_total_reads + l2_total_writes + \
                 2 * l2_refreshes_dict["5nm Silicon"]) * \
-            self.gain_cell_power["silicon"]
+            self.gain_cell_power["silicon"] * block_size * 8
             
         # Calculate hybrid power
         self.l1_power["hybrid"] = \
             (l1_total_reads + l1_total_writes + \
                 2 * l1_refreshes_dict["Hybrid"]) * \
-            self.gain_cell_power["hybrid"]
-
+            self.gain_cell_power["hybrid"] * block_size * 8
         self.l2_power["hybrid"] = \
             (l2_total_reads + l2_total_writes + \
                 2 * l2_refreshes_dict["Hybrid"]) * \
-            self.gain_cell_power["hybrid"]
+            self.gain_cell_power["hybrid"] * block_size * 8
             
         # Print out the results in uJ
         print(f"L1 cache energy for each gain cell device:")
