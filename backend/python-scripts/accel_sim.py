@@ -166,11 +166,14 @@ class AccelSimRunner:
             os.getenv('PROJECT_ROOT', '.'), 'logs', output_program_name)
         os.makedirs(self.log_file_path, exist_ok=True)
         
+        self.kernelslist_g = os.path.join(
+            self.log_file_path, 'traces', 'kernelslist.g')
+        
         # Dump program and arguments to a file
         with open(os.path.join(self.log_file_path, f"{self.log_file_name}.sim_cmd.log"), 'w') as f:
             f.write(f"{self.program} {' '.join(self.program_args)}")
 
-    def run_tracer(self):
+    def run_tracer(self, sample=False):
         """
         Run the NVBit tracer on the program to generate SASS traces.
         """
@@ -187,8 +190,7 @@ class AccelSimRunner:
                         os.remove(os.path.join(root, name))
                     for name in dirs:
                         os.rmdir(os.path.join(root, name))
-            # look for trace_path/kernelslist.g
-            elif os.path.exists(os.path.join(trace_path, 'kernelslist.g')):
+            elif os.path.exists(os.path.join(trace_path, 'stats.csv')):
                 print(
                     f"Processed traces from {self.program} have already been generated and saved to {trace_path}")
                 return trace_path
@@ -198,6 +200,8 @@ class AccelSimRunner:
         env = os.environ.copy()
         env['CUDA_INJECTION64_PATH'] = os.path.join(
             tracer_tool_path, 'tracer_tool.so')
+        env['SAMPLE'] = '1' if sample else '0'
+        env['KERNELSLIST'] = self.kernelslist_g
 
         # Check if the program exists
         if not os.path.exists(self.program) and not self.program in ["python", "python3", "torchrun"]:
@@ -336,6 +340,10 @@ class AccelSimRunner:
             self.log_file_path, 'traces', 'kernelslist.g')
         old_trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.old.g')
+        # Create parent directory if it doesn't exist
+        os.makedirs(os.path.join(
+            self.log_file_path, 'traces'), exist_ok=True)
+        
         # If old_trace_path exists, then the program has already been run with sampling
         if os.path.exists(old_trace_path) and os.path.exists(trace_path):
             print(
@@ -344,6 +352,7 @@ class AccelSimRunner:
                 os.remove(old_trace_path)
             else:
                 return trace_path
+            
         runner = NsightNVBitRunner()
         runner.init_from_params(
             program_name=self.program,
@@ -412,12 +421,12 @@ if __name__ == "__main__":
     print(f"NOTE: Run source {os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
 
-    # Run the tracer to generate SASS traces
-    runner.run_tracer()
-
     # If sampling is enabled, run principal kernel selection
     if cmd_args.sample:
         runner.run_sampling(cmd_args.sample_delete)
+        
+    # Run the tracer to generate SASS traces
+    runner.run_tracer(cmd_args.sample)
         
     # If trace-only is enabled, exit after generating the traces
     if cmd_args.trace_only:
