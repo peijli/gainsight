@@ -167,11 +167,13 @@ class NsightNVBitRunner:
             '--clock-control', 'none',
             '--rename-kernels', 'off',
             '--replay-mode', 'kernel',
+            '--launch-count', '1000'
         ]
         temp_dir = os.path.join(os.getenv('PROJECT_ROOT', '.'), '.tmp')
         os.makedirs(temp_dir, exist_ok=True)
         ncu_env = os.environ.copy()
         ncu_env['TMPDIR'] = temp_dir
+        ncu_env['USER_DEFINED_FOLDERS'] = '1'
         cmd = [ncu] + ncu_args + ['--metrics', self.get_metrics()] + \
             export_args + [self.program] + self.program_args
         print(

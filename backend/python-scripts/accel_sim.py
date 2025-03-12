@@ -140,6 +140,7 @@ class AccelSimRunner:
         self.arch = arch
         self.verbose = verbose
         self.delete = delete
+        self.pwd = os.getenv('PWD', os.getcwd())
 
         # Store original working directory
         self.original_cwd = os.getcwd()
@@ -202,6 +203,10 @@ class AccelSimRunner:
             tracer_tool_path, 'tracer_tool.so')
         env['SAMPLE'] = '1' if sample else '0'
         env['KERNELSLIST'] = self.kernelslist_g
+        env['USER_DEFINED_FOLDERS'] = '1'
+        # Only trace the first 1000 kernels
+        env['DYNAMIC_KERNEL_LIMIT_START'] = '1'
+        env['DYNAMIC_KERNEL_LIMIT_END'] = '1000'
 
         # Check if the program exists
         if not os.path.exists(self.program) and not self.program in ["python", "python3", "torchrun"]:
@@ -210,7 +215,22 @@ class AccelSimRunner:
         # Use original working directory instead of log file path
         # only run this if kernelslist does not exist
         if not os.path.exists(os.path.join(trace_path, 'kernelslist')):
-            subprocess.run([self.program] + self.program_args, env=env, cwd=self.log_file_path)
+            subprocess.run(
+                [self.program] + self.program_args, 
+                env=env, 
+                cwd=self.pwd
+            )
+            # Move the generated traces from {self.pwd}/traces to {self.log_file_path}/traces
+            output_dir = os.path.join(self.pwd, 'traces')
+            if os.path.exists(output_dir):
+                for root, dirs, files in os.walk(output_dir, topdown=False):
+                    for name in files:
+                        os.rename(os.path.join(root, name), os.path.join(trace_path, name
+                        ))
+                    for name in dirs:
+                        os.rmdir(os.path.join(root, name))
+                os.rmdir(output_dir)
+        
         else:
             print(
                 f"Traces from {self.program} have already been generated and saved to {trace_path}")

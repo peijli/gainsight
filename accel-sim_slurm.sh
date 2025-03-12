@@ -21,4 +21,5 @@ source "$CONDA_BASE/etc/profile.d/conda.sh"
 # Run the provided program in the command line
 args=${1:?}; shift
 conda activate lt-prof
+nvidia-smi
 source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py $args

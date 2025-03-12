@@ -129,8 +129,9 @@ class PrincipalKernelSelector:
             f"Loaded {ncu_range.num_actions()} kernels from {ncu_input_file}")
 
         # Ensure we have enough kernels for clustering
-        if ncu_range.num_actions() <= 2:
-            raise ValueError("The input file must contain at least 2 kernels.")
+        # if ncu_range.num_actions() <= 2:
+        #     raise ValueError("The input file must contain at least 2 kernels.")
+        self.bypass = ncu_range.num_actions() <= 20
 
         # Create initial dataframe with kernel information
         kernel_ids = range(ncu_range.num_actions())
@@ -403,16 +404,31 @@ class PrincipalKernelSelector:
         Returns:
             None: Generates output files with the results of the analysis.
         """
-        # Apply PCA to reduce dimensionality
-        self.pca_df, _ = self.pca(self.ncu_data)
-        print(f"PCA shape: {self.pca_df.shape}")
+        
+        if not self.bypass:
+            # Apply PCA to reduce dimensionality
+            self.pca_df, _ = self.pca(self.ncu_data)
+            print(f"PCA shape: {self.pca_df.shape}")
 
-        # Find optimal number of clusters
-        self.kmeans_scan(self.pca_df)
-        print(f"Optimal number of clusters: {self.cluster_count}")
+            # Find optimal number of clusters
+            self.kmeans_scan(self.pca_df)
+            print(f"Optimal number of clusters: {self.cluster_count}")
 
-        # Select representative kernels
-        self.select_centroid()
+            # Select representative kernels
+            self.select_centroid()
+            
+        else:
+            # Copy Kernel ID as Centroid Kernel ID for bypass case
+            self.kernel_df["Centroid Kernel ID"] = self.kernel_df["Kernel ID"]
+            # Copy Kernel ID as Cluster ID for bypass case
+            self.kernel_df["Cluster ID"] = self.kernel_df["Kernel ID"]
+            # Create cluster_df with all kernels as clusters
+            self.cluster_df = pd.DataFrame({
+                "Cluster ID": self.kernel_df["Kernel ID"],
+                "Kernel Count": 1,
+                "Centroid Kernel ID": self.kernel_df["Kernel ID"],
+                "Centroid Kernel Name": self.kernel_df["Kernel Name"]
+            })
 
         # Adjust for 1-based indexing used by trace files
         self.kernel_df["Kernel ID"] = \

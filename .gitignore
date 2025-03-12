@@ -24,3 +24,6 @@ backend/ncu-nvbit/libnvbit.a
 backend/ncu-nvbit/cupti_samples
 backend/ncu-nvbit/cupti_docs
 backend/python-scripts/*.csv
+
+slurm*.out
+get-pip.py
