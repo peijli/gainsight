@@ -20,3 +20,6 @@
 [submodule "docs"]
 	path = docs
 	url = git@code.stanford.edu:tambe-lab/gainsight.wiki.git
+[submodule "backend/scalesim"]
+	path = backend/scalesim
+	url = git@code.stanford.edu:tambe-lab/gainsight-scalesim.git
