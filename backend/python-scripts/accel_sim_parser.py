@@ -18,13 +18,18 @@ Module for parsing simulation logs and generating cache lifetime statistics.
 This module contains functions and a class to process simulation trace logs,
 plot histogram data, and generate CSV reports from outputs of Accel-Sim.
 
-TODO: Thre may be further tweaks to the lifetime defition
-But the current script is good enough for now
+TODO: 
+- Define cache policies
+- Define data lifetime calculation for different cache policies
+- Implement data lifetime calculation
+- Implement dynamic configuration of GPGPU-Sim based on CLI parameters
+- Stretch goal: pull new Accel-Sim features into the code -- specifically Lovelace and Hopper GPU configurations
 """
 
 import os
 import sys
 import time
+import enum
 import re
 import argparse
 
@@ -34,6 +39,17 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 # matplotlib.use('TkAgg')
 
+
+# Cache policy enums
+class WriteAllocation(enum.Enum):
+    """Cache write allocation policies."""
+    WRITE_ALLOCATE = 1
+    NO_WRITE_ALLOCATE = 2
+
+class WritePolicy(enum.Enum):
+    """Cache write policies."""
+    WRITE_BACK = 1
+    WRITE_THROUGH = 2
 
 def find_and_append(kernels, current_index, key, line, dtype=int):
     # if "gpu_sim_cycle" in line:
@@ -161,6 +177,8 @@ class SimulationParser:
         self.l2_store_count = 0
         self.l1_unique_addrs = 0
         self.l2_unique_addrs = 0
+        
+        # Cache configurations
 
     def process_cycle(self, line: str) -> int:
         cycle_str = line.split("Cycle ")[1].split()[0]

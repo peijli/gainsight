@@ -61,7 +61,7 @@ from datetime import datetime
 import subprocess
 
 # Local imports
-import simulation_parser
+from accel_sim_parser import *
 from nsight_nvbit import NsightNVBitRunner
 from pks import PrincipalKernelSelector
 
@@ -273,14 +273,15 @@ class AccelSimRunner:
             accel_sim_root, 'bin', 'release', 'accel-sim.out')
         trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
-        gpgpusim_config = os.path.join(
-            gpgpusim_root, 'configs', 'tested-cfgs', self.arch, 'gpgpusim.config')
+        # look for the config files under the config directory of the current script
+        gpgpu_sim_config = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), 'configs', 'gpgpusim.config')
         accel_sim_config = os.path.join(
-            accel_sim_root, 'configs', 'tested-cfgs', self.arch, 'trace.config')
+            os.path.dirname(os.path.abspath(__file__)), 'configs', 'trace.config')
         cmd = [
             accel_sim_exec,
             '-trace', trace_path,
-            '-config', gpgpusim_config,
+            '-config', gpgpu_sim_config,
             '-config', accel_sim_config
         ]
         cmd_str = ' '.join(cmd)
