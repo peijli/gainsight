@@ -53,7 +53,7 @@ Output:
     - <program_name>_<timestamp>.sim_l2.png: The L2 cache lifetime histogram.
 """
 
-import os
+import os, shutil
 import sys
 import re
 import argparse
@@ -108,6 +108,12 @@ def parse_args():
     parser.add_argument(
         "--trace-only",
         help="Only run the tracer and exit",
+        action="store_true",
+        default=False
+    )
+    parser.add_argument(
+        "--replay-only",
+        help="Only run the replay and exit",
         action="store_true",
         default=False
     )
@@ -182,19 +188,18 @@ class AccelSimRunner:
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
             project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
+        
+        # Print kernelslist_g if it exists
+        if os.path.exists(self.kernelslist_g):
+            print(f"Kernels list file already exists: {self.kernelslist_g}")
+            with open(self.kernelslist_g, 'r') as f:
+                print(f.read())
 
         # Clear the traces directory
-        if os.path.exists(trace_path):
-            if self.delete:
-                for root, dirs, files in os.walk(trace_path, topdown=False):
-                    for name in files:
-                        os.remove(os.path.join(root, name))
-                    for name in dirs:
-                        os.rmdir(os.path.join(root, name))
-            elif os.path.exists(os.path.join(trace_path, 'stats.csv')):
-                print(
-                    f"Processed traces from {self.program} have already been generated and saved to {trace_path}")
-                return trace_path
+        if os.path.exists(os.path.join(trace_path, 'stats.csv')):
+            print(
+                f"Processed traces from {self.program} have already been generated and saved to {trace_path}")
+            return trace_path
         os.makedirs(trace_path, exist_ok=True)
 
         # Run the tracer
@@ -204,9 +209,11 @@ class AccelSimRunner:
         env['SAMPLE'] = '1' if sample else '0'
         env['KERNELSLIST'] = self.kernelslist_g
         env['USER_DEFINED_FOLDERS'] = '1'
+        env['TRACES_FOLDER'] = trace_path
         # Only trace the first 1000 kernels
-        env['DYNAMIC_KERNEL_LIMIT_START'] = '1'
+        env['DYNAMIC_KERNEL_LIMIT_START'] = '0'
         env['DYNAMIC_KERNEL_LIMIT_END'] = '1000'
+        env['INSTR_END'] = '200000000'
 
         # Check if the program exists
         if not os.path.exists(self.program) and not self.program in ["python", "python3", "torchrun"]:
@@ -215,22 +222,13 @@ class AccelSimRunner:
         # Use original working directory instead of log file path
         # only run this if kernelslist does not exist
         if not os.path.exists(os.path.join(trace_path, 'kernelslist')):
+            print("Running the tracer...")
             subprocess.run(
                 [self.program] + self.program_args, 
                 env=env, 
                 cwd=self.pwd
+                # cwd=self.log_file_path
             )
-            # Move the generated traces from {self.pwd}/traces to {self.log_file_path}/traces
-            output_dir = os.path.join(self.pwd, 'traces')
-            if os.path.exists(output_dir):
-                for root, dirs, files in os.walk(output_dir, topdown=False):
-                    for name in files:
-                        os.rename(os.path.join(root, name), os.path.join(trace_path, name
-                        ))
-                    for name in dirs:
-                        os.rmdir(os.path.join(root, name))
-                os.rmdir(output_dir)
-        
         else:
             print(
                 f"Traces from {self.program} have already been generated and saved to {trace_path}")
@@ -360,6 +358,10 @@ class AccelSimRunner:
             self.log_file_path, 'traces', 'kernelslist.g')
         old_trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.old.g')
+        
+        if os.path.exists(trace_path) and self.delete:
+            shutil.rmtree(os.path.dirname(trace_path))
+        
         # Create parent directory if it doesn't exist
         os.makedirs(os.path.join(
             self.log_file_path, 'traces'), exist_ok=True)
@@ -401,7 +403,7 @@ class AccelSimRunner:
         Run the post-processing step to generate the simulation results.
         """
         cache_log_path = os.path.join(
-            self.log_file_path, f"{self.log_file_name}.sim_cache.log")
+            self.log_file_path, f"{self.log_file_name}.sim.csv")
         if histogram:
             # Print to stderr
             print(
@@ -410,6 +412,24 @@ class AccelSimRunner:
                 f"Use Ctrl+Z to stop the program and check the histograms in {self.log_file_path}.", file=sys.stderr)
         simulation_parser.run_parser(
             self.log_file_path, self.log_file_name, histogram)
+        
+        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        frontend_path = os.path.join(project_root, 'frontend')
+        frontend_scripts_path = os.path.join(frontend_path, 'gain_cell_frontend.py')
+        # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
+        subprocess.run(
+            [sys.executable, frontend_scripts_path, cache_log_path],
+            cwd=frontend_path
+        )
+        # Check if the output JSON file exists
+        output_json_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.frontend.json")
+        if os.path.exists(output_json_path):
+            print(
+                f"Frontend JSON file generated: {output_json_path}")
+        else:
+            print(
+                f"Error: Frontend JSON file not generated. Please check the frontend script for errors.")
         return
 
 
@@ -442,19 +462,14 @@ if __name__ == "__main__":
     print("*" * 80 + "\n")
 
     # If sampling is enabled, run principal kernel selection
-    if cmd_args.sample:
-        runner.run_sampling(cmd_args.sample_delete)
-        
-    # Run the tracer to generate SASS traces
-    runner.run_tracer(cmd_args.sample)
-        
-    # If trace-only is enabled, exit after generating the traces
-    if cmd_args.trace_only:
-        print("Trace generation completed.")
-        sys.exit(0)
+    if not cmd_args.replay_only:
+        if cmd_args.sample:
+            runner.run_sampling(cmd_args.sample_delete)
+        # Run the tracer to generate SASS traces
+        runner.run_tracer(cmd_args.sample)
 
-    # Run Accel-Sim simulator on the traces
-    runner.run_accel_sim()
-
-    # Generate the simulation results
-    runner.run_post_processing(cmd_args.histogram)
+    if not cmd_args.trace_only:
+        # Run Accel-Sim simulator on the traces
+        runner.run_accel_sim()
+        # Generate the simulation results
+        runner.run_post_processing(cmd_args.histogram)

@@ -229,7 +229,7 @@ class SimulationParser:
                     if self.l2_cache_dict[address][1] is not None:
                         self.l2_lifetime_cycles.append(
                             self.l2_cache_dict[address][1] - self.l2_cache_dict[address][0])
-                        self.l2_cache_lifetime_addresses.append(address)
+                        self.l2_lifetime_addresses.append(address)
                         self.l2_cache_dict[address][1] = None
                     self.l2_cache_dict[address][0] = cycle
             else:  # Hit

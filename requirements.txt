@@ -17,3 +17,6 @@ requests
 six
 spacy
 tqdm
+optimum
+tranformers
+tensorflow
