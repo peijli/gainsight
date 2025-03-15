@@ -132,6 +132,65 @@ def read_cache_log(log_file_path: str, basename: str = None):
     return kernels
 
 
+def get_cache_policy(line: str) -> tuple:
+    """
+    Extract cache write policy and allocation policy from a GPGPU-Sim configuration line.
+    
+    Parses a line from the GPGPU-Sim configuration file to determine the cache's
+    write policy (write-back or write-through) and write allocation policy
+    (write-allocate or no-write-allocate) based on specific position markers.
+    
+    Args:
+        line (str): A configuration line in GPGPU-Sim format, expected to have format like:
+            -gpgpu_cache:dl1 <sector?>:<nsets>:<bsize>:<assoc>,<rep>:<wr>:<alloc>:<wr_alloc>:<set_index_fn>,<mshr>:<N>:<merge>,<mq>:**<fifo_entry>
+    
+    Returns:
+        tuple: A tuple containing (write_policy, write_allocation) where:
+            - write_policy is a WritePolicy enum value (WRITE_BACK or WRITE_THROUGH)
+            - write_allocation is a WriteAllocation enum value (WRITE_ALLOCATE or NO_WRITE_ALLOCATE)
+    
+    Example:
+        >>> get_cache_policy("-gpgpu_cache:dl1 S:4:128:256,L:T:m:L:L,A:384:48,16:0,32")
+        (WritePolicy.WRITE_THROUGH, WriteAllocation.WRITE_ALLOCATE)
+    """
+    line = line.split(" ")[1]
+    # split by colon
+    parts = line.split(":")
+    # get the parts corresponding to wr and wr_alloc
+    wr = parts[4]
+    wr_alloc = parts[6]
+    if wr == "T":
+        write_policy = WritePolicy.WRITE_THROUGH
+    else:
+        write_policy = WritePolicy.WRITE_BACK
+    if wr_alloc == "N":
+        write_alloc = WriteAllocation.NO_WRITE_ALLOCATE
+    else:
+        write_alloc = WriteAllocation.WRITE_ALLOCATE
+    return {
+        "write_policy": write_policy,
+        "write_allocation": write_alloc
+    }
+
+
+def read_config_file(config_file_path: str = None):
+    if config_file_path is None:
+        config_file_path = os.path.join(
+            os.path.dirname(__file__), "configs", "gpgpusim.config")
+    print(f"Reading config file: {config_file_path}")
+    with open(config_file_path, 'r') as f:
+        lines = f.readlines()
+    config = {}
+    for line in lines:
+        if line.startswith("-gpgpu_cache:dl1 "):
+            l1_config = get_cache_policy(line)
+            print(f"L1 config: {l1_config}")
+        if line.startswith("-gpgpu_cache:dl2 "):
+            l2_config = get_cache_policy(line)
+            print(f"L2 config: {l2_config}")
+    return l1_config, l2_config
+
+
 class SimulationParser:
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str):
         # Constants
