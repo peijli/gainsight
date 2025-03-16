@@ -53,6 +53,7 @@ Output:
     - <program_name>_<timestamp>.sim_l2.png: The L2 cache lifetime histogram.
 """
 
+
 import os, shutil
 import sys
 import re
@@ -411,7 +412,7 @@ class AccelSimRunner:
                 f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
             print(
                 f"Use Ctrl+Z to stop the program and check the histograms in {self.log_file_path}.", file=sys.stderr)
-        simulation_parser.run_parser(
+        run_parser(
             self.log_file_path, self.log_file_name, histogram)
         
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')

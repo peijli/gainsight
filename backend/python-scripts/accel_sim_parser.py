@@ -238,6 +238,11 @@ class SimulationParser:
         self.l2_unique_addrs = 0
         
         # Cache configurations
+        l1_config, l2_config = read_config_file()
+        self.l1_write_policy = l1_config["write_policy"]
+        self.l1_write_allocation = l1_config["write_allocation"]
+        self.l2_write_policy = l2_config["write_policy"]
+        self.l2_write_allocation = l2_config["write_allocation"]
 
     def process_cycle(self, line: str) -> int:
         cycle_str = line.split("Cycle ")[1].split()[0]
