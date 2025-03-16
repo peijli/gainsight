@@ -23,7 +23,7 @@ TODO: Output redirection to log files, error handling, and more detailed documen
 
 Usage:
     python3 accel_sim.py <program> <args>
-    python3 accel_sim.py [--sample] [--arch <arch>] [--delete] [--verbose] [--histogram] <program> <args>
+    python3 accel_sim.py [--sample] [--arch <arch>] [--delete] [--verbose] <program> <args>
 
 Pre-requisites:
     - The program must exist and be executable.
@@ -38,7 +38,6 @@ Arguments:
     --arch (str): The architecture to simulate (default: "SM89_RTX4090").
     --delete (bool): Delete the traces directory
     --verbose (bool): Store verbose output from Accel-Sim.
-    --histogram (bool): Plot histograms of the simulation results.
 
 Output:
     The log files are saved under $PROJECT_ROOT/logs/<program_name> and contains the following files:
@@ -49,8 +48,6 @@ Output:
     - <program_name>_<timestamp>.sim.csv: The CSV file containing the kernel-level simulation statistics in tabular format.
     - <program_name>_<timestamp>.sim_l1.csv: The L1 cache lifetime statistics in tabular format.
     - <program_name>_<timestamp>.sim_l2.csv: The L2 cache lifetime statistics in tabular format.
-    - <program_name>_<timestamp>.sim_l1.png: The L1 cache lifetime histogram.
-    - <program_name>_<timestamp>.sim_l2.png: The L2 cache lifetime histogram.
 """
 
 
@@ -95,12 +92,6 @@ def parse_args():
         default=False
     )
     parser.add_argument(
-        "--histogram",
-        help="Plot histograms of the simulation results",
-        action="store_true",
-        default=False
-    )
-    parser.add_argument(
         "--rename",
         help="Rename the log file",
         type=str,
@@ -119,12 +110,22 @@ def parse_args():
         default=False
     )
     parser.add_argument(
+        "--post-process",
+        help="Run the post-processing step to generate the simulation results",
+        type=str,
+        default=None
+    )
+    parser.add_argument(
         "--sample-delete",
         help="Delete traces that are not used for sampling",
         action="store_true",
         default=False
     )
-    parser.add_argument("program", help="The program to profile", type=str)
+    parser.add_argument(
+        "program", 
+        help="The program to profile", 
+        type=str
+    )
     parser.add_argument(
         "args",
         help="Arguments to pass to the program",
@@ -400,20 +401,13 @@ class AccelSimRunner:
         finally:
             return trace_path
 
-    def run_post_processing(self, histogram=False):
+    def run_post_processing(self):
         """
         Run the post-processing step to generate the simulation results.
         """
         cache_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.csv")
-        if histogram:
-            # Print to stderr
-            print(
-                f"Warning: program may hang for unknown reasons when plotting histograms.", file=sys.stderr)
-            print(
-                f"Use Ctrl+Z to stop the program and check the histograms in {self.log_file_path}.", file=sys.stderr)
-        run_parser(
-            self.log_file_path, self.log_file_name, histogram)
+        run_parser(self.log_file_path, self.log_file_name)
         
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         frontend_path = os.path.join(project_root, 'frontend')
@@ -462,16 +456,35 @@ if __name__ == "__main__":
     print("*" * 80 + "\n")
     print(f"NOTE: Run source {os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
-
-    # If sampling is enabled, run principal kernel selection
-    if not cmd_args.replay_only:
+    
+    # If the three only flags are not set, run the tracer
+    full_run = not (cmd_args.trace_only or cmd_args.replay_only or (cmd_args.post_process is not None))
+    
+    if full_run or cmd_args.trace_only:
         if cmd_args.sample:
             runner.run_sampling(cmd_args.sample_delete)
         # Run the tracer to generate SASS traces
         runner.run_tracer(cmd_args.sample)
 
-    if not cmd_args.trace_only:
+    if full_run or cmd_args.replay_only:
         # Run Accel-Sim simulator on the traces
         runner.run_accel_sim()
         # Generate the simulation results
-        runner.run_post_processing(cmd_args.histogram)
+        runner.run_post_processing()
+
+    if cmd_args.post_process is not None:
+        # cmd_args.post_process is in the form of "/home/peli/mem_profiler/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
+        cmd_args.post_process = os.path.abspath(cmd_args.post_process)
+        log_file_name = os.path.basename(cmd_args.post_process).split('.')[0]
+        log_file_path = os.path.dirname(cmd_args.post_process)
+        cache_log_path = os.path.join(
+            log_file_path, f"{log_file_name}.sim.csv")
+        run_parser(log_file_path, log_file_name)
+        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        frontend_path = os.path.join(project_root, 'frontend')
+        frontend_scripts_path = os.path.join(
+            frontend_path, 'gain_cell_frontend.py')
+        subprocess.run(
+            [sys.executable, frontend_scripts_path, cache_log_path],
+            cwd=frontend_path
+        )

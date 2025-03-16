@@ -15,20 +15,15 @@
 """
 Module for parsing simulation logs and generating cache lifetime statistics.
 
-This module contains functions and a class to process simulation trace logs,
-plot histogram data, and generate CSV reports from outputs of Accel-Sim.
+This module contains functions and a class to process simulation trace logs and generate CSV reports from outputs of Accel-Sim.
 
 TODO: 
-- Define cache policies
-- Define data lifetime calculation for different cache policies
-- Implement data lifetime calculation
-- Implement dynamic configuration of GPGPU-Sim based on CLI parameters
 - Stretch goal: pull new Accel-Sim features into the code -- specifically Lovelace and Hopper GPU configurations
 """
 
 import os
 import sys
-import time
+import math
 import enum
 import re
 import argparse
@@ -46,10 +41,24 @@ class WriteAllocation(enum.Enum):
     WRITE_ALLOCATE = 1
     NO_WRITE_ALLOCATE = 2
 
+
 class WritePolicy(enum.Enum):
     """Cache write policies."""
     WRITE_BACK = 1
     WRITE_THROUGH = 2
+
+
+class LifetimeType(object):
+    """Cache line lifetime types."""
+
+    def __init__(self, address, start, end):
+        self.address = address
+        self.start = start
+        self.end = end
+
+    def calculate_lifetime(self):
+        return self.end - self.start
+
 
 def find_and_append(kernels, current_index, key, line, dtype=int):
     # if "gpu_sim_cycle" in line:
@@ -132,23 +141,41 @@ def read_cache_log(log_file_path: str, basename: str = None):
     return kernels
 
 
+def read_function_names(log_file_path: str, basename: str):
+    """Read the function names from the log file."""
+    kernels_file = os.path.join(log_file_path, "traces", "kernels.csv")
+    if not os.path.exists(kernels_file):
+        print(f"File {kernels_file} does not exist.")
+        return {}
+    print(f"Reading kernel names from {kernels_file}")
+    # Read CSV file as pandas DataFrame
+    df = pd.read_csv(kernels_file)
+    # Construct a dictionary with "Kernel ID" as key and "Kernel Name" as value
+    kernel_names = {}
+    for index, row in df.iterrows():
+        kernel_id = row["Kernel ID"]
+        kernel_name = row["Kernel Name"]
+        kernel_names[kernel_id] = kernel_name
+    return kernel_names
+
+
 def get_cache_policy(line: str) -> tuple:
     """
     Extract cache write policy and allocation policy from a GPGPU-Sim configuration line.
-    
+
     Parses a line from the GPGPU-Sim configuration file to determine the cache's
     write policy (write-back or write-through) and write allocation policy
     (write-allocate or no-write-allocate) based on specific position markers.
-    
+
     Args:
         line (str): A configuration line in GPGPU-Sim format, expected to have format like:
             -gpgpu_cache:dl1 <sector?>:<nsets>:<bsize>:<assoc>,<rep>:<wr>:<alloc>:<wr_alloc>:<set_index_fn>,<mshr>:<N>:<merge>,<mq>:**<fifo_entry>
-    
+
     Returns:
         tuple: A tuple containing (write_policy, write_allocation) where:
             - write_policy is a WritePolicy enum value (WRITE_BACK or WRITE_THROUGH)
             - write_allocation is a WriteAllocation enum value (WRITE_ALLOCATE or NO_WRITE_ALLOCATE)
-    
+
     Example:
         >>> get_cache_policy("-gpgpu_cache:dl1 S:4:128:256,L:T:m:L:L,A:384:48,16:0,32")
         (WritePolicy.WRITE_THROUGH, WriteAllocation.WRITE_ALLOCATE)
@@ -192,7 +219,7 @@ def read_config_file(config_file_path: str = None):
 
 
 class SimulationParser:
-    def __init__(self, kernel: dict, log_file_path: str, log_file_base: str):
+    def __init__(self, kernel: dict, log_file_path: str, log_file_base: str, kernel_name: str = None):
         # Constants
         # Lovelace GPU has frequency of 2235
         self.GPU_FREQ = int(os.getenv('GPU_FREQ', 2235))
@@ -203,7 +230,7 @@ class SimulationParser:
         self.log_file = log_file_base
 
         # Kernel identifiers
-        self.kernel_name = kernel["kernel_name"]
+        self.kernel_name = kernel_name
         self.kernel_id = kernel["kernel_id"]
         self.sim_cycles = kernel["gpu_sim_cycle"]
         self.sim_insn = kernel["gpu_sim_insn"]
@@ -214,29 +241,38 @@ class SimulationParser:
         # Log lines for this kernel
         self.log_lines = kernel["lines"]
 
-        # Data structures for cache lifetimes
-        self.l1_size = kernel.get("l1_config", 128 * 1024)
-        self.l2_size = convert_size(os.getenv('L2_SIZE', "50MB"))
         self.sector_size = 32
+        self.l1_size = kernel.get("l1_config", 128 * 1024)
         self.l1_cache_lines = self.l1_size / self.sector_size
+        self.l2_size = convert_size(os.getenv('L2_SIZE', "50MB"))
         self.l2_cache_lines = self.l2_size / self.sector_size
-        self.l1_cache_dict = {}
-        self.l2_cache_dict = {}
-        self.l1_lifetime_addresses = []
+
+        # Data structures for cache lifetimes replaced by LifetimeType lists
+        self.l1_lifetimes = []  # list of LifetimeType objects for L1
+        self.l2_lifetimes = []  # list of LifetimeType objects for L2
+        self.l1_most_recent_read = {}
+        self.l2_most_recent_read = {}
+        # Lookup tables remain unchanged:
+        self.l1_current_lifetime_index = {}
+        self.l2_current_lifetime_index = {}
+
         self.l1_lifetime_cycles = []
         self.l1_lifetime_ns = np.array([], dtype=np.float64)
-        self.l2_lifetime_addresses = []
         self.l2_lifetime_cycles = []
         self.l2_lifetime_ns = np.array([], dtype=np.float64)
 
         # Counters for instructions
-        self.l1_load_count = 0
-        self.l1_store_count = 0
-        self.l2_load_count = 0
-        self.l2_store_count = 0
+        self.l1_read_cycles = []
+        self.l1_read_count = 0
+        self.l1_write_cycles = []
+        self.l1_write_count = 0
+        self.l2_read_cycles = []
+        self.l2_read_count = 0
+        self.l2_write_cycles = []
+        self.l2_write_count = 0
         self.l1_unique_addrs = 0
         self.l2_unique_addrs = 0
-        
+
         # Cache configurations
         l1_config, l2_config = read_config_file()
         self.l1_write_policy = l1_config["write_policy"]
@@ -262,35 +298,58 @@ class SimulationParser:
             # Get the address after "addr" and convert to decimal int
             address = int(line.split("addr ")[1].split()[0], 16)
 
-            if status == 2:  # Miss
-                # Look up the address in the cache dictionary
-                if address not in self.l1_cache_dict:
-                    # Create a new entry with the current cycle and None for the end cycle
-                    self.l1_cache_dict[address] = [cycle, None]
-                    self.l1_unique_addrs += 1
-                else:
-                    # If the end cycle is not None, calculate the lifetime and append to the list
-                    if self.l1_cache_dict[address][1] is not None:
-                        self.l1_lifetime_cycles.append(
-                            self.l1_cache_dict[address][1] - self.l1_cache_dict[address][0])
-                        self.l1_lifetime_addresses.append(address)
-                        # Reset the end cycle to None
-                        self.l1_cache_dict[address][1] = None
-                    # Update the start cycle to the current cycle
-                    self.l1_cache_dict[address][0] = cycle
+            # look up the index in the three lifetime lists
+            index = self.l1_current_lifetime_index.get(address, None)
 
-            else:  # Hit
-                if address not in self.l1_cache_dict:
-                    self.l1_cache_dict[address] = [0, cycle]
-                    self.l1_unique_addrs += 1
-                else:
-                    self.l1_cache_dict[address][1] = cycle
+            l1_write = "Store" in line
+            l1_read = "Load" in line
+
+            # End the lifetime of the cache line
+            if (status == 2 or l1_write) and index is not None:
+                start = self.l1_lifetimes[index].start
+                # If an active lifetime exists, end it using the latest read
+                last_read = self.l1_most_recent_read.get(address, start)
+                self.l1_lifetimes[index].end = last_read if last_read >= start else None
+
+            # Decide if we need to create a new lifetime entry:
+            # - For a miss (status==2):
+            #   * If there is no active entry, create one. If NO_WRITE_ALLOCATE, only create one if this is not a store.
+            #   * Otherwise, always create a new entry.
+            # - For a store hit:
+            #   * Create a new entry
+            # Determine whether to create a new lifetime entry in a single expression:
+            new_entry = (
+                # Cache miss
+                (status == 2 and
+                 # cold-start miss
+                 (index is not None or
+                  # Start lifetime on read or write as determined by write allocation policy
+                  (self.l1_write_allocation == WriteAllocation.WRITE_ALLOCATE or l1_read)))
+                # Cache hit and write to existing entry
+                or (l1_write and index is not None))
+
+            # If a new lifetime entry is needed, create it.
+            if new_entry:
+                new_lt = LifetimeType(address, cycle, None)
+                self.l1_lifetimes.append(new_lt)
+                self.l1_current_lifetime_index[address] = len(
+                    self.l1_lifetimes) - 1
 
             # Process the instruction type
-            if "Store" in line:
-                self.l1_store_count += 1
-            elif "Load" in line:
-                self.l1_load_count += 1
+            if l1_write:
+                # self.l1_write_count += 1
+                if cycle not in self.l1_write_cycles:
+                    self.l1_write_cycles.append(cycle)
+            elif l1_read:
+                # self.l1_read_count += 1
+                # store the most recent read if this is a hit
+                if status == 0:
+                    self.l1_most_recent_read[address] = cycle
+                if cycle not in self.l1_read_cycles:
+                    self.l1_read_cycles.append(cycle)
+            else:
+                print(f"Warning: Unknown L1D instruction type: {line}")
+                return
 
         # Process L2 cache lines
         elif "L2 Address" in line:
@@ -300,67 +359,104 @@ class SimulationParser:
                 return
             cycle = int(line.split("Cycle ")[1].split()[0].strip(":"))
             address = int(line.split("Address=")[1].split(",")[0], 16)
-            bank = int(line.split("MEMORY_SUBPARTITION_UNIT -")[1].split("-")[0].strip())
+            # Get the bank after MEMORY_SUBPARTITION_UNIT
+            bank = int(line.split("MEMORY_SUBPARTITION_UNIT - ")
+                       [1].split(" - ")[0].strip())
             if bank != 0:
                 return
-            if status == 2:  # Miss
-                if address not in self.l2_cache_dict:
-                    self.l2_cache_dict[address] = [cycle, None]
-                    self.l2_unique_addrs += 1
-                else:
-                    if self.l2_cache_dict[address][1] is not None:
-                        self.l2_lifetime_cycles.append(
-                            self.l2_cache_dict[address][1] - self.l2_cache_dict[address][0])
-                        self.l2_lifetime_addresses.append(address)
-                        self.l2_cache_dict[address][1] = None
-                    self.l2_cache_dict[address][0] = cycle
-            else:  # Hit
-                if address not in self.l2_cache_dict:
-                    self.l2_cache_dict[address] = [0, cycle]
-                    self.l2_unique_addrs += 1
-                else:
-                    self.l2_cache_dict[address][1] = cycle
+
+            # look up the index in the three lifetime lists
+            index = self.l2_current_lifetime_index.get(address, None)
+
+            l2_write = "Store" in line
+            l2_read = "Load" in line
+
+            # End lifetime if needed
+            if (status == 2 or l2_write) and index is not None:
+                start = self.l2_lifetimes[index].start
+                # If an active lifetime exists, end it using the latest read
+                last_read = self.l2_most_recent_read.get(address, start)
+                self.l2_lifetimes[index].end = last_read if last_read >= start else None
+            # Decide if we need to create a new lifetime entry:
+            # - For a miss (status==2):
+            #   * If there is no active entry, create one. If NO_WRITE_ALLOCATE, only create one if this is not a store.
+            #   * Otherwise, always create a new entry.
+            # - For a store hit:
+            #   * Create a new entry
+            # Determine whether to create a new lifetime entry in a single expression:
+            new_entry = (
+                # Cache miss
+                (status == 2 and
+                    # cold-start miss
+                    (index is not None or
+                     # Start lifetime on read or write as determined by write allocation policy
+                     (self.l2_write_allocation == WriteAllocation.WRITE_ALLOCATE or l2_read)))
+                # Cache hit and write to existing entry
+                or (l2_write and index is not None))
+            # If a new lifetime entry is needed, create it.
+            if new_entry:
+                new_lt = LifetimeType(address, cycle, None)
+                self.l2_lifetimes.append(new_lt)
+                self.l2_current_lifetime_index[address] = len(
+                    self.l2_lifetimes) - 1
 
             # Process the instruction type
-            if "Load" in line:
-                self.l2_load_count += 1
-            elif "Store" in line:
-                self.l2_store_count += 1
+            if l2_write:
+                # self.l2_write_count += 1
+                if cycle not in self.l2_write_cycles:
+                    self.l2_write_cycles.append(cycle)
+            elif l2_read:
+                # self.l2_read_count += 1
+                if status == 0:
+                    self.l2_most_recent_read[address] = cycle
+                if cycle not in self.l2_read_cycles:
+                    self.l2_read_cycles.append(cycle)
+            else:
+                print(f"Warning: Unknown L2 instruction type: {line}")
+                return
 
     def parse_log_file(self):
         for line in self.log_lines:
             self.process_line(line)
-        # Process any remaining cache entries
-        for address, cycles in self.l1_cache_dict.items():
-            if cycles[0] is not None and address is not None:
-                if cycles[1] is not None and cycles[1] > cycles[0]:
-                    self.l1_lifetime_cycles.append(cycles[1] - cycles[0])
-                    self.l1_lifetime_addresses.append(address)
-                elif self.total_sim_cycles > cycles[0]:
-                    self.l1_lifetime_cycles.append(
-                        self.total_sim_cycles - cycles[0])
-                    self.l1_lifetime_addresses.append(address)
-        for address, cycles in self.l2_cache_dict.items():
-            if cycles[0] is not None and address is not None:
-                if cycles[1] is not None and cycles[1] > cycles[0]:
-                    self.l2_lifetime_cycles.append(cycles[1] - cycles[0])
-                    self.l2_lifetime_addresses.append(address)
-                elif self.total_sim_cycles > cycles[0]:
-                    self.l2_lifetime_cycles.append(
-                        self.total_sim_cycles - cycles[0])
-                    self.l2_lifetime_addresses.append(address)
-        self.l1_lifetime_cycles = np.array(self.l1_lifetime_cycles)
-        self.l2_lifetime_cycles = np.array(self.l2_lifetime_cycles)
+
+        # Finalize L1 lifetime entries
+        valid_l1 = []
+        for index, lt in enumerate(self.l1_lifetimes):
+            if lt.end != lt.start and lt.end is not None:
+                valid_l1.append(lt)
+            elif lt.end is None and self.l1_most_recent_read.get(lt.address) is not None:
+                lt.end = self.l1_most_recent_read[lt.address]
+                valid_l1.append(lt)
+
+        self.l1_lifetime_cycles = np.array(
+            [lt.calculate_lifetime() for lt in valid_l1])
+        # Convert to nanoseconds
         self.l1_lifetime_ns = self.CYCLE_TIME * self.l1_lifetime_cycles
+
+        # Finalize L2 lifetime entries
+        valid_l2 = []
+        for lt in self.l2_lifetimes:
+            if lt.end != lt.start and lt.end is not None:
+                valid_l2.append(lt)
+            elif lt.end is None and self.l2_most_recent_read.get(lt.address) is not None:
+                lt.end = self.l2_most_recent_read[lt.address]
+                valid_l2.append(lt)
+
+        self.l2_lifetime_cycles = np.array(
+            [lt.calculate_lifetime() for lt in valid_l2])
+        # Convert to nanoseconds
         self.l2_lifetime_ns = self.CYCLE_TIME * self.l2_lifetime_cycles
 
-        # Consistency check for arrays
-        if len(self.l1_lifetime_cycles) != len(self.l1_lifetime_addresses):
-            print(
-                f"WARNING: L1 lifetime cycles ({len(self.l1_lifetime_cycles)}) and addresses ({len(self.l1_lifetime_addresses)}) arrays have different lengths!")
-        if len(self.l2_lifetime_cycles) != len(self.l2_lifetime_addresses):
-            print(
-                f"WARNING: L2 lifetime cycles ({len(self.l2_lifetime_cycles)}) and addresses ({len(self.l2_lifetime_addresses)}) arrays have different lengths!")
+        # Update read/write counters and unique addresses
+        self.l1_read_count = len(self.l1_read_cycles)
+        self.l1_write_count = len(self.l1_write_cycles)
+        self.l2_read_count = len(self.l2_read_cycles)
+        self.l2_write_count = len(self.l2_write_cycles)
+        self.l1_unique_addrs = len({lt.address for lt in self.l1_lifetimes})
+        self.l2_unique_addrs = len({lt.address for lt in self.l2_lifetimes})
+
+        self.l1_lifetimes = valid_l1
+        self.l2_lifetimes = valid_l2
 
         print(
             f"Kernel {self.kernel_name} (ID: {self.kernel_id}): Processed {len(self.log_lines)} lines."
@@ -374,13 +470,18 @@ class SimulationParser:
 
     def get_instruction_stats(self):
         if self.sim_cycles > 0:
-            sim_time = self.sim_cycles * self.CYCLE_TIME
-            l1_load_freq = self.l1_load_count / sim_time
-            l1_store_freq = self.l1_store_count / sim_time
-            l2_load_freq = self.l2_load_count / sim_time
-            l2_store_freq = self.l2_store_count / sim_time
-            load_freq = (self.l1_load_count + self.l2_load_count) / sim_time
-            store_freq = (self.l1_store_count + self.l2_store_count) / sim_time
+            l1_load_freq = self.GPU_FREQ * self.l1_read_count / self.sim_cycles
+            l1_store_freq = self.GPU_FREQ * self.l1_write_count / self.sim_cycles
+            l2_load_freq = self.GPU_FREQ * self.l2_read_count / self.sim_cycles
+            l2_store_freq = self.GPU_FREQ * self.l2_write_count / self.sim_cycles
+            # Get the union between the L1 and L2 read cycle sets
+            load_cycles = set(self.l1_read_cycles).union(
+                set(self.l2_read_cycles))
+            # Get the union between the L1 and L2 write cycle sets
+            store_cycles = set(self.l1_write_cycles).union(
+                set(self.l2_write_cycles))
+            load_freq = self.GPU_FREQ * len(load_cycles) / self.sim_cycles
+            store_freq = self.GPU_FREQ * len(store_cycles) / self.sim_cycles
         else:
             l1_load_freq = 0
             l1_store_freq = 0
@@ -392,75 +493,39 @@ class SimulationParser:
         return {
             'kernel_name': self.kernel_name,
             'kernel_id': self.kernel_id,
-            'l1_load_count': self.l1_load_count,
-            'l1_store_count': self.l1_store_count,
+            'l1_load_count': self.l1_read_count,
+            'l1_store_count': self.l1_write_count,
             'l1_load_frequency': l1_load_freq,
             'l1_store_frequency': l1_store_freq,
-            'l2_load_count': self.l2_load_count,
-            'l2_store_count': self.l2_store_count,
+            'l2_load_count': self.l2_read_count,
+            'l2_store_count': self.l2_write_count,
             'l2_load_frequency': l2_load_freq,
             'l2_store_frequency': l2_store_freq,
             "l1_unique_addrs": self.l1_unique_addrs,
             "l2_unique_addrs": self.l2_unique_addrs,
             "l1_utilization": self.l1_unique_addrs / self.l1_cache_lines,
             "l2_utilization": self.l2_unique_addrs / self.l2_cache_lines,
-            'load_count': self.l1_load_count + self.l2_load_count,
-            'store_count': self.l1_store_count + self.l2_store_count,
+            'load_count': self.l1_read_count + self.l2_read_count,
+            'store_count': self.l1_write_count + self.l2_write_count,
             'load_frequency': load_freq,
             'store_frequency': store_freq
         }
 
-    def plot_histograms(self, time_unit: bool = True, bins: int = 50):
-        base_name = f"{os.path.splitext(self.log_file)[0]}_{self.kernel_id}"
-        if time_unit:
-            sns.histplot(self.l1_lifetime_ns, bins=bins, kde=True)
-            plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
-            plt.xlabel("Lifetime (ns)")
-            plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l1.png"))
-        else:
-            sns.histplot(self.l1_lifetime_cycles, bins=bins, kde=True)
-            plt.title(f"L1 cache lifetime histogram (Kernel {self.kernel_id})")
-            plt.xlabel("Lifetime (cycles)")
-            plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path,
-                        f"{base_name}.sim_l1_cycles.png"))
-        plt.clf()
-        if time_unit:
-            sns.histplot(self.l2_lifetime_ns, bins=bins, kde=True)
-            plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
-            plt.xlabel("Lifetime (ns)")
-            plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path, f"{base_name}.sim_l2.png"))
-        else:
-            sns.histplot(self.l2_lifetime_cycles, bins=bins, kde=True)
-            plt.title(f"L2 cache lifetime histogram (Kernel {self.kernel_id})")
-            plt.xlabel("Lifetime (cycles)")
-            plt.ylabel("Density")
-            plt.savefig(os.path.join(self.log_path,
-                        f"{base_name}.sim_l2_cycles.png"))
-        plt.clf()
-        print(
-            f"Histograms for kernel {self.kernel_name} saved to: {self.log_path}")
-
     def fine_grained_df(self):
-        """Dump the cache line-level data to CSV files."""
-        # Ensure the arrays have the same length for creating DataFrames
-        min_l1_len = min(len(self.l1_lifetime_cycles),
-                         len(self.l1_lifetime_addresses))
-        min_l2_len = min(len(self.l2_lifetime_cycles),
-                         len(self.l2_lifetime_addresses))
-
-        # Create the dataframes with consistent lengths
+        # Use valid lifetimes computed in parse_log_file
+        min_l1_len = len(self.l1_lifetime_cycles)
+        min_l2_len = len(self.l2_lifetime_cycles)
+        l1_addresses = [hex(int(lt.address)) for lt in self.l1_lifetimes]
         l1_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            "address": self.l1_lifetime_addresses[:min_l1_len],
+            "address": l1_addresses[:min_l1_len],
             "lifetime_cycles": self.l1_lifetime_cycles[:min_l1_len],
             "lifetime_ns": self.l1_lifetime_ns[:min_l1_len]
         })
+        l2_addresses = [hex(int(lt.address)) for lt in self.l2_lifetimes]
         l2_df = pd.DataFrame({
             "kernel_id": self.kernel_id,
-            "address": self.l2_lifetime_addresses[:min_l2_len],
+            "address": l2_addresses[:min_l2_len],
             "lifetime_cycles": self.l2_lifetime_cycles[:min_l2_len],
             "lifetime_ns": self.l2_lifetime_ns[:min_l2_len]
         })
@@ -500,10 +565,10 @@ class SimulationParser:
             "L1 Write Count": stats["l1_store_count"],
             "L2 Read Count": stats["l2_load_count"],
             "L2 Write Count": stats["l2_store_count"],
-            "L1 Read Frequency": stats["l1_load_frequency"] * 1e3,
-            "L1 Write Frequency": stats["l1_store_frequency"] * 1e3,
-            "L2 Read Frequency": stats["l2_load_frequency"] * 1e3,
-            "L2 Write Frequency": stats["l2_store_frequency"] * 1e3,
+            "L1 Read Frequency": stats["l1_load_frequency"],
+            "L1 Write Frequency": stats["l1_store_frequency"],
+            "L2 Read Frequency": stats["l2_load_frequency"],
+            "L2 Write Frequency": stats["l2_store_frequency"],
             "L1 Utilization": stats["l1_utilization"],
             "L1 Size": self.l1_size,
             "L1 Unique Addresses": stats["l1_unique_addrs"],
@@ -513,11 +578,42 @@ class SimulationParser:
             "Total Read Frequency": stats["load_frequency"],
             "Total Write Frequency": stats["store_frequency"],
             "Total Cycles": self.sim_cycles,
+            "L1 Write Policy": self.l1_write_policy.name,
+            "L1 Write Allocation": self.l1_write_allocation.name,
+            "L2 Write Policy": self.l2_write_policy.name,
+            "L2 Write Allocation": self.l2_write_allocation.name,
         }
 
+    def export_cache_states(self):
+        # filter out the non-None entries
+        l1_lifetimes = [lt for lt in self.l1_lifetimes if lt.end is None]
+        l2_lifetimes = [lt for lt in self.l2_lifetimes if lt.end is None]
+        return [
+            l1_lifetimes,
+            l2_lifetimes,
+            self.l1_most_recent_read,
+            self.l2_most_recent_read
+        ]
 
-def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
+    def import_cache_states(self, cache_states):
+        # Unpack the cache states
+        l1_lifetimes, l2_lifetimes, self.l1_most_recent_read, self.l2_most_recent_read = cache_states
+        # Assign the lifetimes to the class variables
+        self.l1_lifetimes = l1_lifetimes
+        self.l2_lifetimes = l2_lifetimes
+        # Rebuild the current lifetime index dictionaries
+        # Find the last index for each address
+        self.l1_current_lifetime_index = {}
+        for i, lt in enumerate(self.l1_lifetimes):
+            self.l1_current_lifetime_index[lt.address] = i
+        self.l2_current_lifetime_index = {}
+        for i, lt in enumerate(self.l2_lifetimes):
+            self.l2_current_lifetime_index[lt.address] = i
+
+
+def run_parser(log_file_path: str, log_file_base: str):
     groups = read_cache_log(log_file_path, log_file_base)
+    kernel_names = read_function_names(log_file_path, log_file_base)
     overall_load = 0
     overall_store = 0
     kernels = []
@@ -531,20 +627,22 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
     l1_fine_grain_df = pd.DataFrame()
     l2_fine_grain_df = pd.DataFrame()
 
+    cache_state = None
+
     for kernel in groups:
-        kernel_name = kernel["kernel_name"]
         kernel_id = kernel["kernel_id"]
-        lines = kernel["lines"]
+        kernel_name = kernel_names[kernel_id]
         parser_instance = SimulationParser(
-            kernel, log_file_path, log_file_base)
+            kernel, log_file_path, log_file_base, kernel_name)
+        # if cache_state is not None:
+        #     parser_instance.import_cache_states(cache_state)
         parser_instance.parse_log_file()
         l1_df, l2_df = parser_instance.fine_grained_df()
+        # cache_state = parser_instance.export_cache_states()
         # Concatenate the fine-grained dataframes
         l1_fine_grain_df = pd.concat([l1_fine_grain_df, l1_df])
         l2_fine_grain_df = pd.concat([l2_fine_grain_df, l2_df])
         coarse_grain_stats.append(parser_instance.coarse_grained_dict())
-        if histogram:
-            parser_instance.plot_histograms()
 
     coarse_grain_df = pd.DataFrame(coarse_grain_stats)
     coarse_csv = os.path.join(log_file_path, f"{log_file_base}.sim.csv")
@@ -560,17 +658,11 @@ def run_parser(log_file_path: str, log_file_base: str, histogram: bool = False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Parse cache log files and generate lifetime histograms."
+        description="Parse cache log files."
     )
     parser.add_argument("log_file", type=str, help="The log file to be parsed")
-    parser.add_argument(
-        "--histogram",
-        help="Plot histograms of the simulation results",
-        action="store_true",
-        default=False
-    )
     args = parser.parse_args()
     log_file_base = os.path.basename(args.log_file).split(".")[0]
     log_file_path = os.path.dirname(args.log_file)
     print(f"Reading log file: {log_file_base} from {log_file_path}")
-    run_parser(log_file_path, log_file_base, args.histogram)
+    run_parser(log_file_path, log_file_base)

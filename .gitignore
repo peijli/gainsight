@@ -26,4 +26,6 @@ backend/ncu-nvbit/cupti_docs
 backend/python-scripts/*.csv
 
 slurm*.out
+*.err
+*.out
 get-pip.py
