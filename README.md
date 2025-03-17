@@ -8,17 +8,7 @@ This repository contains the source code for the Gainsight project, which aims t
 
 ## Project TODO List
 
-- [ ] Incorporate domain knowledge about gain cell memories to reason about data retention times and benefits of gain cell memories.
 - [ ] Update Wiki to reflect current state of unified scripts.
-- [ ] Think of more turnkey solutions for profiling on any given backend and workload.
-
-```
-CUDA_VISIBLE_DEVICES=1 python3 main.py --model Transformer --emsize 32 --nlayers 4 --cuda --nhead 4 --batch_size 32 --epochs 5
-python3 generate.py --words 10 --cuda --seed 114514 --log-interval 1
-python3 /gainsight/backend/python-scripts/accel-sim.py python3 /gainsight/workloads/pytorch-examples/word_language_model/generate.py --checkpoint /gainsight/workloads/pytorch-examples/word_language_model/model.pt --words 10 --cuda --seed 114514 --log-interval 1
-
-python3 /gainsight/backend/python-scripts/accel-sim.py python3 /gainsight/workloads/pytorch-examples/word_language_model/generate.py --checkpoint /gainsight/workloads/pytorch-examples/word_language_model/model.pt --data=/gainsight/workloads/pytorch-examples/word_language_model/data/wikitext-2/  --words 10 --cuda --seed 114514 --log-interval 1
-```
 
 ## Installation
 
@@ -51,4 +41,15 @@ git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
 git submodule update --init --recursive
 ```
 
+### Deprecated Quick Run Code
+
+TODO: Use `backend/python_scripts/accel_sim.py` and the Slurm triggers instead!
+
+```
+CUDA_VISIBLE_DEVICES=1 python3 main.py --model Transformer --emsize 32 --nlayers 4 --cuda --nhead 4 --batch_size 32 --epochs 5
+python3 generate.py --words 10 --cuda --seed 114514 --log-interval 1
+python3 /gainsight/backend/python-scripts/accel-sim.py python3 /gainsight/workloads/pytorch-examples/word_language_model/generate.py --checkpoint /gainsight/workloads/pytorch-examples/word_language_model/model.pt --words 10 --cuda --seed 114514 --log-interval 1
+
+python3 /gainsight/backend/python-scripts/accel-sim.py python3 /gainsight/workloads/pytorch-examples/word_language_model/generate.py --checkpoint /gainsight/workloads/pytorch-examples/word_language_model/model.pt --data=/gainsight/workloads/pytorch-examples/word_language_model/data/wikitext-2/  --words 10 --cuda --seed 114514 --log-interval 1
+```
 
