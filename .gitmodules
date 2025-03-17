@@ -23,3 +23,6 @@
 [submodule "backend/scalesim"]
 	path = backend/scalesim
 	url = git@code.stanford.edu:tambe-lab/gainsight-scalesim.git
+[submodule "workloads/polybenchGpu"]
+	path = workloads/polybenchGpu
+	url = https://github.com/sgrauerg/polybenchGpu.git
