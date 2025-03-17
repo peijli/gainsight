@@ -29,3 +29,4 @@ slurm*.out
 *.err
 *.out
 get-pip.py
+.nfs*

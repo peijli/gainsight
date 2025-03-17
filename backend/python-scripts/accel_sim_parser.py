@@ -631,7 +631,7 @@ def run_parser(log_file_path: str, log_file_base: str):
 
     for kernel in groups:
         kernel_id = kernel["kernel_id"]
-        kernel_name = kernel_names[kernel_id]
+        kernel_name = kernel_names.get(kernel_id, kernel["kernel_name"])
         parser_instance = SimulationParser(
             kernel, log_file_path, log_file_base, kernel_name)
         # if cache_state is not None:
