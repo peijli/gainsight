@@ -9,3 +9,4 @@ cuda-samples-11.8
 mlperf
 mlperf-inference
 mlperf-tiny
+gpu-app-collection

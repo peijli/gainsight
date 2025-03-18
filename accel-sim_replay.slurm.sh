@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=replay_gainsight
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=64G
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=128G
 #SBATCH --time=3-00:00:00
 
 # Initialize Conda

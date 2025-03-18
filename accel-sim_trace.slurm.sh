@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=trace_gainsight
-#SBATCH --gres=shard:4
+#SBATCH --gres=shard:2
 #SBATCH --cpus-per-task=6
 #SBATCH --mem=16G
 #SBATCH --time=1-00:00:00
