@@ -30,9 +30,6 @@ import argparse
 
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-# matplotlib.use('TkAgg')
 
 
 # Cache policy enums
@@ -55,6 +52,14 @@ class LifetimeType(object):
         self.address = address
         self.start = start
         self.end = end
+        
+    def __dict__(self):
+        return {
+            # convert address to hex
+            "address": hex(int(self.address)),
+            "start": self.start,
+            "end": self.end
+        }
 
     def calculate_lifetime(self):
         return self.end - self.start
@@ -222,7 +227,7 @@ class SimulationParser:
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str, kernel_name: str = None):
         # Constants
         # Lovelace GPU has frequency of 2235
-        self.GPU_FREQ = int(os.getenv('GPU_FREQ', 2235))
+        self.GPU_FREQ = int(os.getenv('GPU_FREQ', 1593))
         # Time in ns for one cycle
         self.CYCLE_TIME = 1e9 / (self.GPU_FREQ * 1e6)
 
@@ -415,9 +420,22 @@ class SimulationParser:
                 print(f"Warning: Unknown L2 instruction type: {line}")
                 return
 
-    def parse_log_file(self):
+    def parse_log_file(self) -> list:
+        
+        print(len(self.l1_lifetimes), len(self.l2_lifetimes))
+        
         for line in self.log_lines:
             self.process_line(line)
+            
+        # dump l1_lifetime and l2_lifetime to CSV files
+        # l1_df = pd.DataFrame([lt.__dict__() for lt in self.l1_lifetimes])
+        # l2_df = pd.DataFrame([lt.__dict__() for lt in self.l2_lifetimes])
+        # l1_csv = os.path.join(self.log_path, f"{self.log_file}.{self.kernel_id}_l1_raw.csv")
+        # l2_csv = os.path.join(self.log_path, f"{self.log_file}.{self.kernel_id}_l2_raw.csv")
+        # l1_df.to_csv(l1_csv, index=False)
+        # l2_df.to_csv(l2_csv, index=False)
+        # print(f"Raw L1 lifetime data saved to: {l1_csv}")
+        # print(f"Raw L2 lifetime data saved to: {l2_csv}")
 
         # Finalize L1 lifetime entries
         valid_l1 = []
@@ -426,7 +444,8 @@ class SimulationParser:
                 valid_l1.append(lt)
             elif lt.end is None and self.l1_most_recent_read.get(lt.address) is not None:
                 lt.end = self.l1_most_recent_read[lt.address]
-                valid_l1.append(lt)
+                if lt.end >= lt.start:
+                    valid_l1.append(lt)
 
         self.l1_lifetime_cycles = np.array(
             [lt.calculate_lifetime() for lt in valid_l1])
@@ -440,7 +459,8 @@ class SimulationParser:
                 valid_l2.append(lt)
             elif lt.end is None and self.l2_most_recent_read.get(lt.address) is not None:
                 lt.end = self.l2_most_recent_read[lt.address]
-                valid_l2.append(lt)
+                if lt.end >= lt.start:
+                    valid_l2.append(lt)
 
         self.l2_lifetime_cycles = np.array(
             [lt.calculate_lifetime() for lt in valid_l2])
@@ -455,6 +475,10 @@ class SimulationParser:
         self.l1_unique_addrs = len({lt.address for lt in self.l1_lifetimes})
         self.l2_unique_addrs = len({lt.address for lt in self.l2_lifetimes})
 
+        l1_lifetimes_export = [
+            lt for lt in self.l1_lifetimes if lt.end is None]
+        l2_lifetimes_export = [
+            lt for lt in self.l2_lifetimes if lt.end is None]
         self.l1_lifetimes = valid_l1
         self.l2_lifetimes = valid_l2
 
@@ -467,6 +491,15 @@ class SimulationParser:
         print(
             f"Built L2 Lifetime DataFrame with {len(self.l2_lifetime_cycles)} entries."
         )
+        print(
+            f"Exporting {len(l1_lifetimes_export)} L1 lifetimes and {len(l2_lifetimes_export)} L2 lifetimes.")
+        
+        return [
+            l1_lifetimes_export,
+            l2_lifetimes_export,
+            self.l1_most_recent_read,
+            self.l2_most_recent_read
+        ]
 
     def get_instruction_stats(self):
         if self.sim_cycles > 0:
@@ -584,23 +617,14 @@ class SimulationParser:
             "L2 Write Allocation": self.l2_write_allocation.name,
         }
 
-    def export_cache_states(self):
-        # filter out the non-None entries
-        l1_lifetimes = [lt for lt in self.l1_lifetimes if lt.end is None]
-        l2_lifetimes = [lt for lt in self.l2_lifetimes if lt.end is None]
-        return [
-            l1_lifetimes,
-            l2_lifetimes,
-            self.l1_most_recent_read,
-            self.l2_most_recent_read
-        ]
-
     def import_cache_states(self, cache_states):
         # Unpack the cache states
         l1_lifetimes, l2_lifetimes, self.l1_most_recent_read, self.l2_most_recent_read = cache_states
         # Assign the lifetimes to the class variables
         self.l1_lifetimes = l1_lifetimes
         self.l2_lifetimes = l2_lifetimes
+        # print length of the lifetimes
+        print(f"Importing {len(self.l1_lifetimes)} L1 lifetimes and {len(self.l2_lifetimes)} L2 lifetimes.")
         # Rebuild the current lifetime index dictionaries
         # Find the last index for each address
         self.l1_current_lifetime_index = {}
@@ -634,11 +658,10 @@ def run_parser(log_file_path: str, log_file_base: str):
         kernel_name = kernel_names.get(kernel_id, kernel["kernel_name"])
         parser_instance = SimulationParser(
             kernel, log_file_path, log_file_base, kernel_name)
-        # if cache_state is not None:
-        #     parser_instance.import_cache_states(cache_state)
-        parser_instance.parse_log_file()
+        if cache_state is not None:
+            parser_instance.import_cache_states(cache_state)
+        cache_state = parser_instance.parse_log_file()
         l1_df, l2_df = parser_instance.fine_grained_df()
-        # cache_state = parser_instance.export_cache_states()
         # Concatenate the fine-grained dataframes
         l1_fine_grain_df = pd.concat([l1_fine_grain_df, l1_df])
         l2_fine_grain_df = pd.concat([l2_fine_grain_df, l2_df])

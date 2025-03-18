@@ -35,7 +35,7 @@ Arguments:
     program (str): The program to profile.
     args (List[str]): The arguments to pass to the program.
     --sample (bool): Run the program with kernel sampling using PKS.
-    --arch (str): The architecture to simulate (default: "SM89_RTX4090").
+    --arch (str): The architecture to simulate (default: "SM90_H100").
     --delete (bool): Delete the traces directory
     --verbose (bool): Store verbose output from Accel-Sim.
 
@@ -77,7 +77,7 @@ def parse_args():
         "--arch",
         help="The architecture to simulate",
         type=str,
-        default="SM89_RTX4090"
+        default="SM90_H100"
     )
     parser.add_argument(
         "--delete",
@@ -137,9 +137,11 @@ def parse_args():
 
 
 class AccelSimRunner:
-    def __init__(self, program, args, arch="SM89_RTX4090", verbose=False, delete=False, rename=None):
+    def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None):
         """
         Initialize the AccelSimRunner with the program, arguments, and log configuration.
+        
+        TODO: configure different architectures
         """
         # Convert program to absolute path if it's a relative path
         self.program = os.path.abspath(program) if not program in [
@@ -284,7 +286,8 @@ class AccelSimRunner:
             accel_sim_exec,
             '-trace', trace_path,
             '-config', gpgpu_sim_config,
-            '-config', accel_sim_config
+            '-config', accel_sim_config,
+            '-gpgpu_max_insn 10000000000'
         ]
         cmd_str = ' '.join(cmd)
 
@@ -300,7 +303,7 @@ class AccelSimRunner:
         verbose_log_file = open(verbose_log_path, 'w') if self.verbose else None
         
         # Define the regex patterns
-        cache_pattern = r"L1|L2|Processing kernel|kernel name|kernel id|kernel command"
+        cache_pattern = r"L1|L2|Processing kernel|kernel name|kernel id|kernel command:CACHE_EVICT_WB:CACHE_WB"
 
         log_pattern = r"GPGPU-Sim:|gpgpu_simulation_time =|gpgpu_simulation_rate =|gpgpu_silicon_slowdown =|CPU Runtime:|GPU Runtime:|Processing kernel|kernel name|kernel id|kernel command|gpu_sim_cycle|gpu_sim_insn|gpu_ipc|gpu_tot_sim_cycle|gpu_tot_sim_insn|gpu_total_sim_rate|kernel_name"
 

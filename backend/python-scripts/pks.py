@@ -49,7 +49,6 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.metrics import davies_bouldin_score
 from sklearn.cluster import KMeans
-from matplotlib import pyplot as plt
 
 # Local imports
 from ncu_import import import_ncu_report

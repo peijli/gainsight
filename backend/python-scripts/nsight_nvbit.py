@@ -18,7 +18,6 @@ The ability to run this script as a standalone program is deprecated.
 Please use ncu_exec.py instead.
 """
 
-import argparse
 import json
 import os
 import sys
