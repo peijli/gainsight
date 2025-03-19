@@ -1,8 +1,8 @@
 #!/bin/bash
 #SBATCH --job-name=trace_gainsight
-#SBATCH --gres=shard:2
-#SBATCH --cpus-per-task=6
-#SBATCH --mem=16G
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=128G
 #SBATCH --time=1-00:00:00
 
 # export CUDA_VISIBLE_DEVICES=0
@@ -19,4 +19,4 @@ if [ -z "$args" ]; then
 fi
 conda activate lt-prof
 echo "Running accel_sim.py with arguments: $args"
-source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --delete --trace-only $args
+source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --delete $args

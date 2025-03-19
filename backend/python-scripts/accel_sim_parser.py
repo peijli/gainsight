@@ -367,8 +367,8 @@ class SimulationParser:
             # Get the bank after MEMORY_SUBPARTITION_UNIT
             bank = int(line.split("MEMORY_SUBPARTITION_UNIT - ")
                        [1].split(" - ")[0].strip())
-            if bank != 0:
-                return
+            # if bank != 0:
+            #     return
 
             # look up the index in the three lifetime lists
             index = self.l2_current_lifetime_index.get(address, None)
@@ -680,6 +680,7 @@ def run_parser(log_file_path: str, log_file_base: str):
 
 
 if __name__ == "__main__":
+    # Warning: This does not work if log_file_base contains a dot (.)
     parser = argparse.ArgumentParser(
         description="Parse cache log files."
     )

@@ -2,7 +2,7 @@
 from transformers import AutoImageProcessor, AutoModelForImageClassification
 from huggingface_hub import login
 from PIL import Image
-import torch
+import torch, os
 
 login(token='REDACTED_HF_TOKEN')
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

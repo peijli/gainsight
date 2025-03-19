@@ -31,3 +31,4 @@ slurm*.out
 get-pip.py
 .nfs*
 workloads/hugging-face/output.png
+output.png

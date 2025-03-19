@@ -91,12 +91,14 @@ class GainCellFrontend:
         # logs/generate/generate_2025-03-03_18-20-21.sim.csv
         # Get the workload name from the path
         basename = os.path.basename(profile_results_path)
+
         try:
-            self.workload_name = basename.split(".")[0].split("_")[-3]
-            # Get the date from the path
-            self.date = basename.split(".")[0].split("_")[-2]
-            # Get the time from the path
-            self.time = basename.split(".")[0].split("_")[-1]
+            basename_split = basename.split(".")
+            basename_sans_ext = ".".join(basename_split[:-2])
+            basename_parts = basename_sans_ext.split("_")
+            self.time = basename_parts[-1]
+            self.date = basename_parts[-2]
+            self.workload_name = "_".join(basename_parts[:-2])
         except:
             print(
                 f"Warning: Exception occurred while parsing the workload name from {basename}.")
@@ -110,6 +112,7 @@ class GainCellFrontend:
         self._import_gc_dict(freq_retention_dict_path)
         self.silicon_ret_16nm = 77  # from Giterman
         self.silicon_ret_5nm = 1  # from Shuhan
+        self.SM_COUNT = 114 # number of SMs in the H100 GPU
 
         # Read in the area and power dictionary
         self.gain_cell_size = {}
@@ -188,7 +191,7 @@ class GainCellFrontend:
                 Defaults to None.
         """
         # Get the file name
-        file_name = os.path.basename(profile_path).split(".")[0]
+        file_name = ".".join(os.path.basename(profile_path).split(".")[:-2])
         # Get the directory name
         dir_name = os.path.dirname(profile_path)
 
@@ -367,7 +370,7 @@ class GainCellFrontend:
                     np.floor(l2_lifetime / self.l2_gc_retention[l2_key]))
                 # update the L1 and L2 refreshes for the gain cell device
                 self.l1_refreshes[i] += l1_refreshes * \
-                    self.kernel_df["Kernel Count"][j]
+                    self.kernel_df["Kernel Count"][j] * self.SM_COUNT
                 self.l2_refreshes[i] += l2_refreshes * \
                     self.kernel_df["Kernel Count"][j]
 
@@ -376,7 +379,7 @@ class GainCellFrontend:
             f"L1 refreshes for each gain cell device for total of {self.l1_lifetimes_weighted} lifetimes:")
         for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
             print(
-                f"\t{cell}: {refreshes}, or {refreshes / self.l1_lifetimes_weighted:.2%} of total")
+                f"\t{cell}: {refreshes}, or {refreshes / self.SM_COUNT / self.l1_lifetimes_weighted:.2%} of total")
         print(
             f"L2 refreshes for each gain cell device for total writes of {self.l2_lifetimes_weighted} lifetimes:")
         for cell, refreshes in zip(self.l2_gc_retention.keys(), self.l2_refreshes):
@@ -596,8 +599,10 @@ if __name__ == "__main__":
 
     # Get the output path
     if args.output_path is None:
-        args.output_path = args.profile_results_path.split(".")[
-            0] + ".frontend.json"
+        # Get all but the last two parts of the path split by "."
+        path_parts = args.profile_results_path.split(".")
+        # Get the last two parts of the path
+        args.output_path = ".".join(path_parts[:-2]) + ".frontend.json"
 
     # Get the gain cell frequency retention dictionary path
     if args.freq_retention_dict_path is None:

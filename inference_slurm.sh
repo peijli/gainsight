@@ -1,10 +1,9 @@
 #!/bin/bash
-#SBATCH --job-name=mlperf_%A
-#SBATCH --cpus-per-task=8
-#SBATCH --gres=gpu:1
+#SBATCH --job-name=mlperf_trace
+#SBATCH --cpus-per-task=24
 #SBATCH --mem=128G
 #SBATCH --time=3-00:00:00
-#SBATCH --array=0-5
+#SBATCH --array=0-4
 
 # Define the array of workload arguments
 declare -a workloads=(
@@ -13,7 +12,7 @@ declare -a workloads=(
     "llama-3.2-1b.py"
     "llama-3.2-11b-vision.py"
     "resnet-18.py"
-    "stable-diffusion.py"
+    # "stable-diffusion.py"in   
 )
 
 # set working directory for workloads
@@ -43,6 +42,6 @@ source "$CONDA_BASE/etc/profile.d/conda.sh"
 # Run the provided program
 conda activate lt-prof
 echo "Running accel_sim.py with arguments: $arg"
-source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --delete --trace-only python3 $WORDLOAD_DIR/$arg
+source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --replay-only python3 $WORDLOAD_DIR/$arg
 
 echo "Job completed at: $(date)"

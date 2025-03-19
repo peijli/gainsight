@@ -159,12 +159,12 @@ class AccelSimRunner:
         # If the program is python3, we need to use sys.executable
         program_basename = os.path.basename(program)
         if program_basename == "python" or program_basename.startswith("python3") or program_basename == "torchrun":
-            output_program_name = os.path.basename(args[0]).replace(".py", "")
+            output_program_name = ".".join(os.path.basename(args[0]).split('.')[:-1])
             self.program = sys.executable
             self.program_args[0] = os.path.abspath(args[0])
         # If the program is a .py file, we need to use sys.executable
         if program.endswith(".py"):
-            output_program_name = os.path.basename(program).replace(".py", "")
+            output_program_name = ".".join(os.path.basename(program).split('.')[:-1])
             self.program_args = [os.path.abspath(program)] + args
             self.program = sys.executable
         if rename:
@@ -478,7 +478,9 @@ if __name__ == "__main__":
     if cmd_args.post_process is not None:
         # cmd_args.post_process is in the form of "/home/peli/mem_profiler/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
         cmd_args.post_process = os.path.abspath(cmd_args.post_process)
-        log_file_name = os.path.basename(cmd_args.post_process).split('.')[0]
+        log_file_name_split = os.path.basename(
+            cmd_args.post_process).split('.')
+        log_file_name = '.'.join(log_file_name_split[:-2])
         log_file_path = os.path.dirname(cmd_args.post_process)
         cache_log_path = os.path.join(
             log_file_path, f"{log_file_name}.sim.csv")
