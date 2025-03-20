@@ -21,6 +21,7 @@ LOG_FOLDERS=(
     "logs/polybench-lu"
     "logs/polybench-mvt"
     "logs/resnet-18"
+    "logs/stable-diffusion"
 )
 
 # Create a temporary file list

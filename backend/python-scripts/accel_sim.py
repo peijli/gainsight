@@ -122,6 +122,12 @@ def parse_args():
         default=False
     )
     parser.add_argument(
+        "--no-write-allocate",
+        help="Disable write allocate for the cache",
+        action="store_true",
+        default=False
+    )
+    parser.add_argument(
         "program", 
         help="The program to profile", 
         type=str
@@ -253,7 +259,7 @@ class AccelSimRunner:
             f"Traces from {self.program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
         return trace_path
 
-    def run_accel_sim(self):
+    def run_accel_sim(self, no_write_allocate=False):
         """
         Run the Accel-Sim simulator on the generated traces.
         """
@@ -278,8 +284,12 @@ class AccelSimRunner:
         trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
         # look for the config files under the config directory of the current script
-        gpgpu_sim_config = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 'configs', 'gpgpusim.config')
+        if no_write_allocate:
+            gpgpu_sim_config = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'configs', 'no_write_allocate.config')
+        else:
+            gpgpu_sim_config = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'configs', 'gpgpusim.config')
         accel_sim_config = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 'configs', 'trace.config')
         cmd = [
@@ -471,7 +481,7 @@ if __name__ == "__main__":
 
     if full_run or cmd_args.replay_only:
         # Run Accel-Sim simulator on the traces
-        runner.run_accel_sim()
+        runner.run_accel_sim(cmd_args.no_write_allocate)
         # Generate the simulation results
         runner.run_post_processing()
 

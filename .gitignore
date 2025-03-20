@@ -32,3 +32,4 @@ get-pip.py
 .nfs*
 workloads/hugging-face/output.png
 output.png
+all_logs.tar.gz

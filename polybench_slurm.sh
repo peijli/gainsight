@@ -7,26 +7,26 @@
 
 # Define the array of workload arguments
 declare -a workloads=(
-    # "polybench-2DConvolution"
-    "polybench-2mm"
-    # "polybench-3DConvolution"
+    "polybench-2DConvolution"
+    # "polybench-2mm"
+    "polybench-3DConvolution"
     # "polybench-3mm"
     # "polybench-adi"
     # "polybench-atax"
     # "polybench-bicg"
-    "polybench-correlation"
-    "polybench-covariance"
+    # "polybench-correlation"
+    # "polybench-covariance"
     # "polybench-fdtd2d"
     # "polybench-gemm"
     # "polybench-gemver"
     # "polybench-gesummv"
-    # "polybench-gramschmidt"
-    # "polybench-jacobi1D"
-    # "polybench-jacobi2D"
-    # "polybench-lu"
+    "polybench-gramschmidt"
+    "polybench-jacobi1D"
+    "polybench-jacobi2D"
+    "polybench-lu"
     # "polybench-mvt"
-    "polybench-syr2k"
-    "polybench-syrk"
+    # "polybench-syr2k"
+    # "polybench-syrk"
 )
 
 # set working directory for workloads
