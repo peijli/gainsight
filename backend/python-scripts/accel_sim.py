@@ -414,13 +414,13 @@ class AccelSimRunner:
         finally:
             return trace_path
 
-    def run_post_processing(self):
+    def run_post_processing(self, config_file):
         """
         Run the post-processing step to generate the simulation results.
         """
         cache_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.csv")
-        run_parser(self.log_file_path, self.log_file_name)
+        run_parser(self.log_file_path, self.log_file_name, config_file)
         
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         frontend_path = os.path.join(project_root, 'frontend')
@@ -470,6 +470,13 @@ if __name__ == "__main__":
     print(f"NOTE: Run source {os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
     
+    if cmd_args.no_write_allocate:
+        config_file = os.path.join(
+            os.path.dirname(__file__), 'configs', 'no_write_allocate.config')
+    else:
+        config_file = os.path.join(
+            os.path.dirname(__file__), 'configs', 'gpgpusim.config')
+    
     # If the three only flags are not set, run the tracer
     full_run = not (cmd_args.trace_only or cmd_args.replay_only or (cmd_args.post_process is not None))
     
@@ -483,7 +490,7 @@ if __name__ == "__main__":
         # Run Accel-Sim simulator on the traces
         runner.run_accel_sim(cmd_args.no_write_allocate)
         # Generate the simulation results
-        runner.run_post_processing()
+        runner.run_post_processing(config_file)
 
     if cmd_args.post_process is not None:
         # cmd_args.post_process is in the form of "/home/peli/mem_profiler/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
@@ -494,7 +501,7 @@ if __name__ == "__main__":
         log_file_path = os.path.dirname(cmd_args.post_process)
         cache_log_path = os.path.join(
             log_file_path, f"{log_file_name}.sim.csv")
-        run_parser(log_file_path, log_file_name)
+        run_parser(log_file_path, log_file_name, config_file)
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(

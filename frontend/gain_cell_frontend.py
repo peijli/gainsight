@@ -415,10 +415,8 @@ class GainCellFrontend:
         self.l2_area = np.zeros(len(self.gain_cell_size))
 
         for i, cell in enumerate(self.gain_cell_size.keys()):
-            self.l1_area[i] = l1_rounded * \
-                self.gain_cell_size[cell] / area_efficiency
-            self.l2_area[i] = l2_rounded * \
-                self.gain_cell_size[cell] / area_efficiency
+            self.l1_area[i] = l1_rounded * self.gain_cell_size[cell]
+            self.l2_area[i] = l2_rounded * self.gain_cell_size[cell]
 
         # Print out the results in um^2
         print(f"L1 cache area for each gain cell device:")
@@ -595,7 +593,7 @@ if __name__ == "__main__":
     # default path for profile_results_path
     if args.profile_results_path is None:
         args.profile_results_path = os.path.join(
-            project_root, "logs/generate/generate_2025-03-03_18-20-21.sim.csv")
+            project_root, "/home/peli/mem_profiler/logs/polybench-gramschmidt/polybench-gramschmidt_2025-03-20_06-02-58.sim.csv")
 
     # Get the output path
     if args.output_path is None:

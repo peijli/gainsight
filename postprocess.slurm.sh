@@ -3,7 +3,7 @@
 #SBATCH --array=0-7
 #SBATCH --ntasks=1
 #SBATCH --time=1-00:00:00
-#SBATCH --mem=64G
+#SBATCH --mem=128G
 #SBATCH --cpus-per-task=6
 #SBATCH --output=nwr_%A_%a.out
 #SBATCH --error=nwr_%A_%a.err
@@ -54,11 +54,12 @@ WORKLOAD_NAMES=(
     # "polybench-mvt"
 )
 
-INPUT_FILE=${INPUT_FILES[$SLURM_ARRAY_TASK_ID - 1]}
-WORKLOAD_NAME=${WORKLOAD_NAMES[$SLURM_ARRAY_TASK_ID - 1]}
+INPUT_FILE=${INPUT_FILES[$SLURM_ARRAY_TASK_ID]}
+WORKLOAD_NAME=${WORKLOAD_NAMES[$SLURM_ARRAY_TASK_ID]}
 
 # Initialize Conda
 CONDA_BASE=$(conda info --base)
 source "$CONDA_BASE/etc/profile.d/conda.sh"
 conda activate lt-prof
+source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --replay-only ${WORKLOAD_NAME}
 source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --replay-only --no-write-allocate ${WORKLOAD_NAME}
