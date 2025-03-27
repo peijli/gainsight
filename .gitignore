@@ -6,6 +6,8 @@
 __pycache__/
 logs/
 logs
+scalesim_logs
+unused_logs
 bin/
 *.pyc
 condaenv*

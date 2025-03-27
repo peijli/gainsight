@@ -70,3 +70,4 @@ echo "Run source $GPGPU_SIM/setup_environment for GPGPU-Sim"
 echo "Run source $PROJECT_ROOT/backend/accel-sim/gpu-simulator/setup_environment.sh for Accel-Sim"
 
 export PYTHONPATH=$CONDA_PREFIX/nsight-compute/2022.3.0/extras/python:$PYTHONPATH
+export PYTHONUNBUFFERED=1
