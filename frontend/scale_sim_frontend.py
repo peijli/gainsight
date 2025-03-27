@@ -156,12 +156,19 @@ def process_workload(full_path):
     aggregate_data_csv_path = os.path.join(
         scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_aggregate.csv")
     aggregate_data_combined.to_csv(aggregate_data_csv_path, index=False)
-    # if len(detail_data_combined) < 20000000:
-    #     detail_data_combined.to_csv(os.path.join(
-    #         scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail.csv"), index=False)
+    # if len(detail_data_combined) < 200000000:
+    # detail_data_combined.to_csv(os.path.join(
+    #     scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail.csv"), index=False)
+    import dask.dataframe as dd
+    # Convert to dask dataframe
+    dask_df = dd.from_pandas(detail_data_combined, npartitions=os.cpu_count())
+    # Write to CSV in parallel
+    dask_df.to_csv(os.path.join(
+        scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail_*.csv"),
+        index=False)
     # else:
     #     print("Warning: detail data is too large to write to CSV")
-    # print(f"Written concatenated data to {scale_sim_output_dir}")
+    print(f"Written concatenated data to {scale_sim_output_dir}")
 
     # Cell 7
     # write_freq_max = aggregate_data_combined["write freq"].max()

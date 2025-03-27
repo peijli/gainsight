@@ -274,6 +274,8 @@ class GainCellFrontend:
         # Count the number of lifetimes for each kernel
         l1_lifetimes_by_kernel = self.l1_df["kernel_id"].value_counts()
         l2_lifetimes_by_kernel = self.l2_df["kernel_id"].value_counts()
+        print(f"L1 lifetimes by kernel: {l1_lifetimes_by_kernel}")
+        print(f"L2 lifetimes by kernel: {l2_lifetimes_by_kernel}")
         # Multiply by kernel count
         # Match the entries in l1_lifetimes_by_kernel with cluster_df
         # Matching entries have the same value in l1_lifetimes_by_kernel and cluster_df["Centroid Kernel ID"]
@@ -593,7 +595,7 @@ if __name__ == "__main__":
     # default path for profile_results_path
     if args.profile_results_path is None:
         args.profile_results_path = os.path.join(
-            project_root, "/home/peli/mem_profiler/logs/polybench-gramschmidt/polybench-gramschmidt_2025-03-20_06-02-58.sim.csv")
+            project_root, "/home/peli/mem_profiler/logs/llama-3-8b/llama-3-8b_2025-03-27_07-37-20.sim.csv")
 
     # Get the output path
     if args.output_path is None:
@@ -611,6 +613,16 @@ if __name__ == "__main__":
         args.area_power_dict_path = os.path.join(
             project_root, "frontend/area_power.json")
         print(f"Using default area and power dictionary at {args.area_power_dict_path}")
+        
+    # Print the arguments
+    print(f"Profile results path: {args.profile_results_path}")
+    print(f"Simulation: {args.simulation}")
+    print(f"Sample: {args.sample}")
+    print(f"Cluster path: {args.cluster_path}")
+    print(f"Gain cell frequency retention dictionary path: {args.freq_retention_dict_path}")
+    print(f"Gain cell area and power dictionary path: {args.area_power_dict_path}")
+    print(f"Output path: {args.output_path}")
+    
 
     generate = GainCellFrontend(
         profile_results_path=args.profile_results_path,

@@ -128,6 +128,12 @@ def parse_args():
         default=False
     )
     parser.add_argument(
+        "--ncu-file",
+        help="The Nsight Compute report to use for kernel sampling",
+        type=str,
+        default=None
+    )
+    parser.add_argument(
         "program", 
         help="The program to profile", 
         type=str
@@ -143,7 +149,7 @@ def parse_args():
 
 
 class AccelSimRunner:
-    def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None):
+    def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None, ncu_file=None):
         """
         Initialize the AccelSimRunner with the program, arguments, and log configuration.
         
@@ -189,6 +195,8 @@ class AccelSimRunner:
         # Dump program and arguments to a file
         with open(os.path.join(self.log_file_path, f"{self.log_file_name}.sim_cmd.log"), 'w') as f:
             f.write(f"{self.program} {' '.join(self.program_args)}")
+            
+        self.ncu_file = ncu_file
 
     def run_tracer(self, sample=False):
         """
@@ -385,20 +393,23 @@ class AccelSimRunner:
         # If old_trace_path exists, then the program has already been run with sampling
         if os.path.exists(old_trace_path) and os.path.exists(trace_path):
             print(
-                f"Traces from {self.program} have already been generated and saved to {trace_path}")
+                f"Samples from {self.program} have already been generated and saved to {trace_path}")
             if self.delete:
                 os.remove(old_trace_path)
             else:
                 return trace_path
             
-        runner = NsightNVBitRunner()
-        runner.init_from_params(
-            program_name=self.program,
-            program_args=self.program_args,
-            log_file_name=self.log_file_name,
-            log_file_path=self.log_file_path
-        )
-        ncu_file = runner.run_ncu(dry_run=False)
+        if not self.ncu_file or not os.path.exists(self.ncu_file):
+            runner = NsightNVBitRunner()
+            runner.init_from_params(
+                program_name=self.program,
+                program_args=self.program_args,
+                log_file_name=self.log_file_name,
+                log_file_path=self.log_file_path
+            )
+            ncu_file = runner.run_ncu(dry_run=False)
+        else:
+            ncu_file = self.ncu_file
         try:
             pks = PrincipalKernelSelector(
                 ncu_input_file=ncu_file,
@@ -414,7 +425,7 @@ class AccelSimRunner:
         finally:
             return trace_path
 
-    def run_post_processing(self, config_file):
+    def run_post_processing(self, config_file, sample=False):
         """
         Run the post-processing step to generate the simulation results.
         """
@@ -425,11 +436,35 @@ class AccelSimRunner:
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(frontend_path, 'gain_cell_frontend.py')
+        sample_string = "--sample" if sample else ""
         # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
-        subprocess.run(
-            [sys.executable, frontend_scripts_path, cache_log_path],
-            cwd=frontend_path
+        # subprocess.run(
+        #     [sys.executable, frontend_scripts_path, cache_log_path],
+        #     cwd=frontend_path
+        # )
+        postprocess_log_path = os.path.join(
+            self.log_file_path, f"{self.log_file_name}.postprocess.log")
+        postprocess_log_file = open(postprocess_log_path, 'w')
+        # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
+        process = subprocess.Popen(
+            [sys.executable, frontend_scripts_path, sample_string, cache_log_path],
+            cwd=frontend_path,
+            stdout=postprocess_log_file,
+            stderr=subprocess.STDOUT,
+            universal_newlines=True,
+            bufsize=1
         )
+        if process.stdout is not None:
+            for line in iter(process.stdout.readline, ''):
+                postprocess_log_file.write(line)
+                postprocess_log_file.flush()
+                # Print this line to stdout
+                print(line, end='')
+                sys.stdout.flush()
+        # Wait for process to complete
+        process.wait()
+        postprocess_log_file.close()
+        
         # Check if the output JSON file exists
         output_json_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.frontend.json")
@@ -456,7 +491,8 @@ if __name__ == "__main__":
         arch=cmd_args.arch,
         verbose=cmd_args.verbose,
         delete=cmd_args.delete,
-        rename=cmd_args.rename
+        rename=cmd_args.rename,
+        ncu_file=cmd_args.ncu_file
     )
 
     # Print the configuration
@@ -490,7 +526,7 @@ if __name__ == "__main__":
         # Run Accel-Sim simulator on the traces
         runner.run_accel_sim(cmd_args.no_write_allocate)
         # Generate the simulation results
-        runner.run_post_processing(config_file)
+        runner.run_post_processing(config_file, cmd_args.sample)
 
     if cmd_args.post_process is not None:
         # cmd_args.post_process is in the form of "/home/peli/mem_profiler/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
@@ -506,7 +542,38 @@ if __name__ == "__main__":
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(
             frontend_path, 'gain_cell_frontend.py')
-        subprocess.run(
+        # subprocess.run(
+        #     [sys.executable, frontend_scripts_path, cache_log_path],
+        #     cwd=frontend_path
+        # )
+        postprocess_log_path = os.path.join(
+            log_file_path, f"{log_file_name}.postprocess.log")
+        postprocess_log_file = open(postprocess_log_path, 'w')
+        # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
+        process = subprocess.Popen(
             [sys.executable, frontend_scripts_path, cache_log_path],
-            cwd=frontend_path
+            cwd=frontend_path,
+            stdout=postprocess_log_file,
+            stderr=subprocess.STDOUT,
+            universal_newlines=True,
+            bufsize=1
         )
+        if process.stdout is not None:
+            for line in iter(process.stdout.readline, ''):
+                postprocess_log_file.write(line)
+                postprocess_log_file.flush()
+                # Print this line to stdout
+                print(line, end='')
+                sys.stdout.flush()
+        # Wait for process to complete
+        process.wait()
+        postprocess_log_file.close()
+        # Check if the output JSON file exists
+        output_json_path = os.path.join(
+            log_file_path, f"{log_file_name}.frontend.json")
+        if os.path.exists(output_json_path):
+            print(
+                f"Frontend JSON file generated: {output_json_path}")
+        else:
+            print(
+                f"Error: Frontend JSON file not generated. Please check the frontend script for errors.")

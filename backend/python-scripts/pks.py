@@ -149,6 +149,8 @@ class PrincipalKernelSelector:
 
         # Initialize kernel_df with basic kernel information
         self.kernel_df = self.ncu_data[["Kernel ID", "Kernel Name"]].copy()
+        
+        self.sum_lts_t_sectors_op_write = self.ncu_data["lts__t_sectors_op_write.sum"].sum()
 
     def pca(self, data: pd.DataFrame, var_threshold: float = 0.95) -> Tuple[pd.DataFrame, np.ndarray]:
         """Perform Principal Component Analysis on kernel metrics.
@@ -202,10 +204,41 @@ class PrincipalKernelSelector:
             random_state=12,  # For reproducibility
             n_init="auto"  # Use default initialization
         ).fit(data)
+        
+        labels = kmeans_result.labels_
+        centers = kmeans_result.cluster_centers_
+        
+        cluster_lts_t_sectors_op_write = 0
+
+
+        for i, center in enumerate(centers):
+            closest_cluster = i
+            # get number of kernels in the cluster
+            num_kernels = np.sum(labels == closest_cluster)
+            # get the indices of the points in the closest cluster
+            indices = np.where(labels == closest_cluster)[0]
+            min_distance = np.inf
+            closest_point = None
+            closest_index = None
+            for index in indices:
+                # get the principal component values for the point
+                point = self.pca_df.iloc[index].values
+                # calculate the distance from the point to the center of the cluster
+                distance = np.linalg.norm(point - center)
+                if distance < min_distance:
+                    min_distance = distance
+                    closest_point = point
+                    closest_index = index
+            # get the original data for the closest point
+            original_data = self.ncu_data.iloc[closest_index]
+            # get lts__t_sectors_op_write.sum
+            lts_t_sectors_op_write = original_data["lts__t_sectors_op_write.sum"]
+            cluster_lts_t_sectors_op_write += lts_t_sectors_op_write * num_kernels
+            
+        score = np.abs(cluster_lts_t_sectors_op_write -
+                       self.sum_lts_t_sectors_op_write) / self.sum_lts_t_sectors_op_write
 
         # Calculate Davies-Bouldin score for cluster validation
-        score = davies_bouldin_score(data, kmeans_result.labels_)
-
         return kmeans_result.labels_, kmeans_result.cluster_centers_, score
 
     def kmeans_scan(self, data: pd.DataFrame, lower_bound: int = 2, upper_bound: int = 20) -> None:
@@ -230,7 +263,7 @@ class PrincipalKernelSelector:
         # Try different numbers of clusters
         for i in range(lower_bound, upper_bound + 1):
             labels, centers, score = self.kmeans(data, i)
-            print(f"Number of clusters: {i}, Davies-Bouldin score: {score}")
+            print(f"Number of clusters: {i}, Write count error: {score}")
             scores.append(score)
             centers_list.append(centers)
             kmeans_labels_list.append(labels)
@@ -336,7 +369,7 @@ class PrincipalKernelSelector:
 
         Creates a kernelslist.g file in the output directory that lists the
         trace files corresponding to the selected centroid kernels.
-        
+
         Args:
             delete (bool): If True, deletes the traces that are not selected.
                 Defaults to False.
@@ -352,7 +385,7 @@ class PrincipalKernelSelector:
         with open(os.path.join(self.output_dir, "kernelslist.g"), "w") as f:
             for index in centroid_ids:
                 f.write(f"kernel-{index}.traceg\n")
-                
+
         # Optionally delete non-centroid trace files
         if delete:
             # iterate over all files in the output directory
@@ -403,7 +436,7 @@ class PrincipalKernelSelector:
         Returns:
             None: Generates output files with the results of the analysis.
         """
-        
+
         if not self.bypass:
             # Apply PCA to reduce dimensionality
             self.pca_df, _ = self.pca(self.ncu_data)
@@ -415,7 +448,7 @@ class PrincipalKernelSelector:
 
             # Select representative kernels
             self.select_centroid()
-            
+
         else:
             # Copy Kernel ID as Centroid Kernel ID for bypass case
             self.kernel_df["Centroid Kernel ID"] = self.kernel_df["Kernel ID"]

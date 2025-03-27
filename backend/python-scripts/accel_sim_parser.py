@@ -30,6 +30,7 @@ import argparse
 
 import numpy as np
 import pandas as pd
+from dask import dataframe as dd
 
 
 # Cache policy enums
@@ -434,8 +435,12 @@ class SimulationParser:
         
         print(len(self.l1_lifetimes), len(self.l2_lifetimes))
         
+        line_count = 0
         for line in self.log_lines:
+            if line_count % 10000 == 0:
+                print(f"\tProcessing line {line_count} of {len(self.log_lines)}")
             self.process_line(line)
+            line_count += 1
            
         # Finalize L1 lifetime entries
         valid_l1 = []
@@ -693,9 +698,18 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
 
     for kernel in groups:
         kernel_id = kernel["kernel_id"]
+        if kernel_id == 991:
+            print("Skipping kernel ID 991")
+            continue
         kernel_name = kernel_names.get(kernel_id, kernel["kernel_name"])
-        parser_instance = SimulationParser(
-            kernel, log_file_path, log_file_base, kernel_name, config_file_path)
+        print(
+            f"Processing kernel {kernel_name} (ID: {kernel_id}) with {len(kernel['lines'])} lines.")
+        try:
+            parser_instance = SimulationParser(
+                kernel, log_file_path, log_file_base, kernel_name, config_file_path)
+        except Exception as e:
+            print(f"Error parsing kernel {kernel_name} (ID: {kernel_id}): {e}")
+            continue
         if cache_state is not None:
             parser_instance.import_cache_states(cache_state)
         cache_state = parser_instance.parse_log_file()
@@ -707,12 +721,18 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
 
     coarse_grain_df = pd.DataFrame(coarse_grain_stats)
     coarse_csv = os.path.join(log_file_path, f"{log_file_base}.sim.csv")
-    coarse_grain_df.to_csv(coarse_csv, index=False)
+    # coarse_grain_df.to_csv(coarse_csv, index=False)
+    coarse_dd = dd.from_pandas(coarse_grain_df, npartitions=32)
+    coarse_dd.to_csv(coarse_csv, index=False, single_file=True)
     print(f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
     l1_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l1.csv")
     l2_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l2.csv")
-    l1_fine_grain_df.to_csv(l1_csv, index=False, float_format='%.2f')
-    l2_fine_grain_df.to_csv(l2_csv, index=False, float_format='%.2f')
+    l1_dd = dd.from_pandas(l1_fine_grain_df, npartitions=32)
+    l2_dd = dd.from_pandas(l2_fine_grain_df, npartitions=32)
+    l1_dd.to_csv(l1_csv, index=False, single_file=True)
+    l2_dd.to_csv(l2_csv, index=False, single_file=True)
+    # l1_fine_grain_df.to_csv(l1_csv, index=False, float_format='%.2f')
+    # l2_fine_grain_df.to_csv(l2_csv, index=False, float_format='%.2f')
     print(f"Fine-grained CSV files for all kernels saved to: {log_file_path}")
     print("All kernels processed successfully.")
 
