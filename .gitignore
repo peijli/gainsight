@@ -11,6 +11,7 @@ unused_logs
 bin/
 *.pyc
 condaenv*
+*.tar.gz
 
 # Build and execution artifacts
 *.ppm

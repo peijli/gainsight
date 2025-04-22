@@ -30,7 +30,7 @@ declare -a workloads=(
 )
 
 # set working directory for workloads
-WORDLOAD_DIR=/home/peli/mem_profiler/workloads/polybenchGpu/bin
+WORDLOAD_DIR=$PROJECT_ROOT/workloads/polybenchGpu/bin
 
 # Get the argument for this job array task
 arg=${workloads[$SLURM_ARRAY_TASK_ID]}
@@ -55,6 +55,6 @@ source "$CONDA_BASE/etc/profile.d/conda.sh"
 # Run the provided program
 conda activate lt-prof
 echo "Running accel_sim.py with arguments: $arg"
-source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --replay-only $WORDLOAD_DIR/$arg
+source $PROJECT_ROOT/setup.sh && python3 $PROJECT_ROOT/backend/python-scripts/accel_sim.py --sample --replay-only $WORDLOAD_DIR/$arg
 
 echo "Job completed at: $(date)"

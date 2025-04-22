@@ -16,4 +16,4 @@ if [ -z "$args" ]; then
 fi
 conda activate lt-prof
 echo "Running accel_sim.py with arguments: $args"
-source /home/peli/mem_profiler/setup.sh && python3 -u /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --replay-only --sample $args
+source $PROJECT_ROOT/setup.sh && python3 -u $PROJECT_ROOT/backend/python-scripts/accel_sim.py --replay-only --sample $args

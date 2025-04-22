@@ -9,7 +9,7 @@
 #SBATCH --error=nwr_%A_%a.err
 
 # Log path prefix
-LOG_PATH_PREFIX="/home/peli/mem_profiler/logs"
+LOG_PATH_PREFIX="$PROJECT_ROOT/logs"
 
 # List of input files
 INPUT_FILES=(
@@ -45,6 +45,6 @@ WORKLOAD_NAME=${WORKLOAD_NAMES[$SLURM_ARRAY_TASK_ID]}
 CONDA_BASE=$(conda info --base)
 source "$CONDA_BASE/etc/profile.d/conda.sh"
 conda activate lt-prof
-# source /home/peli/mem_profiler/setup.sh && python3 /home/peli/mem_profiler/backend/python-scripts/accel_sim.py --sample --post-process ${LOG_PATH_PREFIX}/${INPUT_FILE} ${WORKLOAD_NAME}
+# source $PROJECT_ROOT/setup.sh && python3 $PROJECT_ROOT/backend/python-scripts/accel_sim.py --sample --post-process ${LOG_PATH_PREFIX}/${INPUT_FILE} ${WORKLOAD_NAME}
 
-source /home/peli/mem_profiler/setup.sh && python3 -u /home/peli/mem_profiler/frontend/gain_cell_frontend.py --sample ${LOG_PATH_PREFIX}/${INPUT_FILE} 
+source $PROJECT_ROOT/setup.sh && python3 -u $PROJECT_ROOT/frontend/gain_cell_frontend.py --sample ${LOG_PATH_PREFIX}/${INPUT_FILE} 
