@@ -122,7 +122,7 @@ if __name__ == "__main__":
     reformatted_data = reformat_data(data)
     # Create a DataFrame from the reformatted data
     df = pd.DataFrame(reformatted_data, columns=[
-        "Name", "Date", "Time", "Cache Level", "Type", "Refresh", "Area", "Energy"
+        "Name", "Date", "Time", "Cache Level", "Type", "Refresh", "Area", "Energy", "Sampled", "Write-Allocate"
     ])
     # Save the DataFrame to a CSV file
     output_csv = "gpgpu_summary.csv"

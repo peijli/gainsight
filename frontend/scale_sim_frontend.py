@@ -3,8 +3,8 @@ import os
 import json
 import numpy as np
 
-scale_sim_log_dir = "/data/mathu/gainsight-outputs"
-scale_sim_output_dir = "/data/peli/logs/scale-sim-processed"
+scale_sim_log_dir = "/home/peli/mem_profiler/scalesim_logs"
+scale_sim_output_dir = "/home/peli/mem_profiler/scalesim_logs/scale-sim-processed"
 area_efficiency = 0.6
 subdivisions = ["ifmap", "ofmap", "filter"]
 
@@ -97,6 +97,7 @@ def process_workload(full_path):
     layers = [d for d in os.listdir(full_path) if os.path.isdir(
         os.path.join(full_path, d))]
     layers.sort()
+        
     print(f"Loading data from {len(layers)} layers")
     aggregate_data = {
         layer: pd.read_csv(os.path.join(
@@ -161,6 +162,8 @@ def process_workload(full_path):
     #     scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail.csv"), index=False)
     import dask.dataframe as dd
     # Convert to dask dataframe
+    # Only keep the rows with indices divisible by 20
+    detail_data_combined = detail_data_combined[detail_data_combined.index % 20 == 0]
     dask_df = dd.from_pandas(detail_data_combined, npartitions=os.cpu_count())
     # Write to CSV in parallel
     dask_df.to_csv(os.path.join(

@@ -51,7 +51,8 @@ Output:
 """
 
 
-import os, shutil
+import os
+import shutil
 import sys
 import re
 import argparse
@@ -134,8 +135,8 @@ def parse_args():
         default=None
     )
     parser.add_argument(
-        "program", 
-        help="The program to profile", 
+        "program",
+        help="The program to profile",
         type=str
     )
     parser.add_argument(
@@ -152,7 +153,7 @@ class AccelSimRunner:
     def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None, ncu_file=None):
         """
         Initialize the AccelSimRunner with the program, arguments, and log configuration.
-        
+
         TODO: configure different architectures
         """
         # Convert program to absolute path if it's a relative path
@@ -171,12 +172,14 @@ class AccelSimRunner:
         # If the program is python3, we need to use sys.executable
         program_basename = os.path.basename(program)
         if program_basename == "python" or program_basename.startswith("python3") or program_basename == "torchrun":
-            output_program_name = ".".join(os.path.basename(args[0]).split('.')[:-1])
+            output_program_name = ".".join(
+                os.path.basename(args[0]).split('.')[:-1])
             self.program = sys.executable
             self.program_args[0] = os.path.abspath(args[0])
         # If the program is a .py file, we need to use sys.executable
         if program.endswith(".py"):
-            output_program_name = ".".join(os.path.basename(program).split('.')[:-1])
+            output_program_name = ".".join(
+                os.path.basename(program).split('.')[:-1])
             self.program_args = [os.path.abspath(program)] + args
             self.program = sys.executable
         if rename:
@@ -188,14 +191,14 @@ class AccelSimRunner:
         self.log_file_path = os.path.join(
             os.getenv('PROJECT_ROOT', '.'), 'logs', output_program_name)
         os.makedirs(self.log_file_path, exist_ok=True)
-        
+
         self.kernelslist_g = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
-        
+
         # Dump program and arguments to a file
         with open(os.path.join(self.log_file_path, f"{self.log_file_name}.sim_cmd.log"), 'w') as f:
             f.write(f"{self.program} {' '.join(self.program_args)}")
-            
+
         self.ncu_file = ncu_file
 
     def run_tracer(self, sample=False):
@@ -206,7 +209,7 @@ class AccelSimRunner:
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
             project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
-        
+
         # Print kernelslist_g if it exists
         if os.path.exists(self.kernelslist_g):
             print(f"Kernels list file already exists: {self.kernelslist_g}")
@@ -242,8 +245,8 @@ class AccelSimRunner:
         if not os.path.exists(os.path.join(trace_path, 'kernelslist')):
             print("Running the tracer...")
             subprocess.run(
-                [self.program] + self.program_args, 
-                env=env, 
+                [self.program] + self.program_args,
+                env=env,
                 cwd=self.pwd
                 # cwd=self.log_file_path
             )
@@ -315,11 +318,12 @@ class AccelSimRunner:
             self.log_file_path, f"{self.log_file_name}.sim.log")
         verbose_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim_verbose.log")
-        
+
         cache_log_file = open(cache_log_path, 'w')
         main_log_file = open(main_log_path, 'w')
-        verbose_log_file = open(verbose_log_path, 'w') if self.verbose else None
-        
+        verbose_log_file = open(
+            verbose_log_path, 'w') if self.verbose else None
+
         # Define the regex patterns
         cache_pattern = r"L1|L2|Processing kernel|kernel name|kernel id|kernel command:CACHE_EVICT_WB:CACHE_WB"
 
@@ -330,13 +334,13 @@ class AccelSimRunner:
         env['LOG_FILE_PATH'] = self.log_file_path
         if self.verbose:
             env['VERBOSE'] = '1'
-        
+
         # Run the simulator
         script = """#!/usr/bin/env bash
         source $ACCELSIM_ROOT/setup_environment.sh;
         stdbuf -oL -eL $CMD_STR
         """
-        
+
         process = subprocess.Popen(
             ['bash', '-c', script],
             env=env,
@@ -352,21 +356,21 @@ class AccelSimRunner:
             if self.verbose:
                 verbose_log_file.write(line)
                 verbose_log_file.flush()
-                
+
             # Check for cache log pattern
             if re.search(cache_pattern, line):
                 cache_log_file.write(line)
                 cache_log_file.flush()
-                
+
             # Check for sim log pattern
             if re.search(log_pattern, line):
                 main_log_file.write(line)
                 main_log_file.flush()
                 # Print this line to stdout
                 print(line, end='')
-                
+
             sys.stdout.flush()
-        # Wait for process to complete    
+        # Wait for process to complete
         process.wait()
         # Close the log files
         cache_log_file.close()
@@ -382,14 +386,14 @@ class AccelSimRunner:
             self.log_file_path, 'traces', 'kernelslist.g')
         old_trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.old.g')
-        
+
         if os.path.exists(trace_path) and self.delete:
             shutil.rmtree(os.path.dirname(trace_path))
-        
+
         # Create parent directory if it doesn't exist
         os.makedirs(os.path.join(
             self.log_file_path, 'traces'), exist_ok=True)
-        
+
         # If old_trace_path exists, then the program has already been run with sampling
         if os.path.exists(old_trace_path) and os.path.exists(trace_path):
             print(
@@ -398,7 +402,7 @@ class AccelSimRunner:
                 os.remove(old_trace_path)
             else:
                 return trace_path
-            
+
         if not self.ncu_file or not os.path.exists(self.ncu_file):
             runner = NsightNVBitRunner()
             runner.init_from_params(
@@ -432,10 +436,11 @@ class AccelSimRunner:
         cache_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.csv")
         run_parser(self.log_file_path, self.log_file_name, config_file)
-        
+
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
         frontend_path = os.path.join(project_root, 'frontend')
-        frontend_scripts_path = os.path.join(frontend_path, 'gain_cell_frontend.py')
+        frontend_scripts_path = os.path.join(
+            frontend_path, 'gain_cell_frontend.py')
         sample_string = "--sample" if sample else ""
         # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
         # subprocess.run(
@@ -464,7 +469,7 @@ class AccelSimRunner:
         # Wait for process to complete
         process.wait()
         postprocess_log_file.close()
-        
+
         # Check if the output JSON file exists
         output_json_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.frontend.json")
@@ -505,17 +510,18 @@ if __name__ == "__main__":
     print("*" * 80 + "\n")
     print(f"NOTE: Run source {os.path.join(os.getenv('ACCELSIM_ROOT', '/gainsight/backend/accel-sim/gpu-simulator'), 'setup_environment.sh')} before running the simulator")
     print("*" * 80 + "\n")
-    
+
     if cmd_args.no_write_allocate:
         config_file = os.path.join(
             os.path.dirname(__file__), 'configs', 'no_write_allocate.config')
     else:
         config_file = os.path.join(
             os.path.dirname(__file__), 'configs', 'gpgpusim.config')
-    
+
     # If the three only flags are not set, run the tracer
-    full_run = not (cmd_args.trace_only or cmd_args.replay_only or (cmd_args.post_process is not None))
-    
+    full_run = not (cmd_args.trace_only or cmd_args.replay_only or (
+        cmd_args.post_process is not None))
+
     if full_run or cmd_args.trace_only:
         if cmd_args.sample:
             runner.run_sampling(cmd_args.sample_delete)
@@ -529,7 +535,7 @@ if __name__ == "__main__":
         runner.run_post_processing(config_file, cmd_args.sample)
 
     if cmd_args.post_process is not None:
-        # cmd_args.post_process is in the form of "/home/peli/mem_profiler/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
+        # cmd_args.post_process is in the form of "$PROJECT_ROOT/logs/generate/generate_2025-03-10_03-29-12.sim_cache.log"
         cmd_args.post_process = os.path.abspath(cmd_args.post_process)
         log_file_name_split = os.path.basename(
             cmd_args.post_process).split('.')
