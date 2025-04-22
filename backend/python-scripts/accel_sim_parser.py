@@ -13,17 +13,17 @@
 # limitations under the License.
 
 """
-Module for parsing simulation logs and generating cache lifetime statistics.
+Module for parsing Accel-Sim simulation logs and generating cache lifetime statistics.
 
-This module contains functions and a class to process simulation trace logs and generate CSV reports from outputs of Accel-Sim.
-
-TODO: 
-- Stretch goal: pull new Accel-Sim features into the code -- specifically Lovelace and Hopper GPU configurations
+This module provides classes and functions to process GPGPU-Sim simulation logs
+(specifically the cache access logs generated when running Accel-Sim) to calculate
+cache line lifetime metrics. It parses log lines, tracks cache line residency,
+computes lifetimes, and aggregates statistics per kernel and across the entire run.
+It outputs results in CSV format.
 """
 
 import os
 import sys
-import math
 import enum
 import re
 import argparse
@@ -47,14 +47,39 @@ class WritePolicy(enum.Enum):
 
 
 class LifetimeType(object):
-    """Cache line lifetime types."""
+    """
+    Represents the lifetime of a cache line (sector) at a specific address.
+
+    Stores the start and end simulation cycles for a cache line's residency.
+
+    Attributes:
+        address (int): The memory address of the cache line.
+        start (int): The simulation cycle when the cache line entered the cache.
+        end (Optional[int]): The simulation cycle when the cache line was evicted
+                             or the last cycle it was accessed before the simulation ended.
+                             Initially None.
+    """
 
     def __init__(self, address, start, end):
+        """
+        Initialize a LifetimeType object.
+
+        Args:
+            address (int): The memory address.
+            start (int): The start cycle.
+            end (Optional[int]): The end cycle (can be None initially).
+        """
         self.address = address
         self.start = start
         self.end = end
         
     def __dict__(self):
+        """
+        Return a dictionary representation of the lifetime entry.
+
+        Returns:
+            dict: A dictionary with 'address' (hex), 'start', and 'end' keys.
+        """
         return {
             # convert address to hex
             "address": hex(int(self.address)),
@@ -63,10 +88,36 @@ class LifetimeType(object):
         }
 
     def calculate_lifetime(self):
+        """
+        Calculate the duration of the cache line lifetime in cycles.
+
+        Returns:
+            int: The difference between the end and start cycles.
+
+        Raises:
+            TypeError: If `end` or `start` is None or not a number.
+        """
         return self.end - self.start
 
 
-def find_and_append(kernels, current_index, key, line, dtype=int):
+def find_and_append(kernels: list, current_index: int, key: str, line: str, dtype=int):
+    """
+    Find a key-value pair in a log line and append it to the current kernel's data.
+
+    Searches for '<key> = <value>' in the `line`. If found, converts the value
+    to the specified `dtype` and adds it to the dictionary at `kernels[current_index]`
+    with the given `key`. Handles potential errors during conversion.
+
+    Args:
+        kernels (list): A list of dictionaries, where each dictionary holds data for a kernel.
+        current_index (int): The index in the `kernels` list corresponding to the current kernel.
+        key (str): The key string to search for in the line (e.g., "gpu_sim_cycle").
+        line (str): The log line to parse.
+        dtype (type): The data type to convert the found value to (e.g., int, float). Defaults to int.
+
+    Returns:
+        None: Modifies the `kernels` list in place.
+    """
     if key in line:
         try:
             num = dtype(line.split("=")[1].strip())
@@ -81,7 +132,22 @@ def find_and_append(kernels, current_index, key, line, dtype=int):
 
 
 def convert_size(size_str: str) -> int:
-    """Convert a size string to an integer."""
+    """
+    Convert a size string (e.g., "128KB", "50MB") to bytes.
+
+    Parses strings with suffixes KB, MB, GB (case-insensitive) and returns
+    the equivalent size in bytes.
+
+    Args:
+        size_str (str): The size string to convert (e.g., "256KB", "1GB").
+
+    Returns:
+        int: The size in bytes.
+
+    Raises:
+        ValueError: If the string format or suffix is invalid.
+    """
+    size_str = size_str.upper() # Ensure case-insensitivity
     if "GB" in size_str:
         return int(size_str.split("GB")[0]) * 1024 * 1024 * 1024
     elif "MB" in size_str:
@@ -95,7 +161,30 @@ def convert_size(size_str: str) -> int:
 
 
 def read_cache_log(log_file_path: str, basename: str = None):
-    """Read all lines from the log file and group them by kernel name and ID."""
+    """
+    Read Accel-Sim cache and simulation logs, grouping lines by kernel.
+
+    Parses the `.sim_cache.log` and `.sim.log` files. It identifies kernel
+    launches and groups subsequent log lines belonging to each kernel. It also
+    extracts kernel metadata like name, ID, simulation cycles, instructions, IPC,
+    and detected cache configuration changes from the log lines.
+
+    Args:
+        log_file_path (str): The directory containing the log files.
+        basename (str): The base name of the log files (e.g., "program_timestamp").
+
+    Returns:
+        list[dict]: A list of dictionaries. Each dictionary represents a kernel and contains:
+            - 'kernel_name' (str): The name of the kernel.
+            - 'kernel_id' (int): The ID of the kernel.
+            - 'lines' (list[str]): A list of log lines associated with this kernel from `.sim_cache.log`.
+            - 'gpu_sim_cycle' (Optional[int]): Simulation cycles for this kernel.
+            - 'gpu_tot_sim_cycle' (Optional[int]): Total simulation cycles up to this kernel.
+            - 'gpu_sim_insn' (Optional[int]): Instructions executed by this kernel.
+            - 'gpu_tot_sim_insn' (Optional[int]): Total instructions executed up to this kernel.
+            - 'gpu_ipc' (Optional[float]): Instructions per cycle for this kernel.
+            - 'l1_config' (Optional[int]): Detected L1 cache size in bytes (if reconfigured).
+    """
 
     # Read cache log file
     log_file = os.path.join(log_file_path, basename + ".sim_cache.log")
@@ -152,7 +241,22 @@ def read_cache_log(log_file_path: str, basename: str = None):
 
 
 def read_function_names(log_file_path: str, basename: str):
-    """Read the function names from the log file."""
+    """
+    Read kernel ID to kernel name mapping from the `kernels.csv` file.
+
+    Parses the `kernels.csv` file (typically generated by PKS or tracing)
+    to create a dictionary mapping kernel IDs (as integers) to their
+    corresponding names (as strings).
+
+    Args:
+        log_file_path (str): The directory containing the `traces` subdirectory.
+        basename (str): The base name of the log files (unused in this function,
+                        but kept for consistency).
+
+    Returns:
+        dict[int, str]: A dictionary mapping kernel IDs to kernel names. Returns
+                        an empty dictionary if `kernels.csv` is not found.
+    """
     kernels_file = os.path.join(log_file_path, "traces", "kernels.csv")
     if not os.path.exists(kernels_file):
         print(f"File {kernels_file} does not exist.")
@@ -169,26 +273,21 @@ def read_function_names(log_file_path: str, basename: str):
     return kernel_names
 
 
-def get_cache_policy(line: str) -> tuple:
+def get_cache_policy(line: str) -> dict:
     """
-    Extract cache write policy and allocation policy from a GPGPU-Sim configuration line.
+    Extract cache write policy and allocation policy from a GPGPU-Sim config line.
 
-    Parses a line from the GPGPU-Sim configuration file to determine the cache's
-    write policy (write-back or write-through) and write allocation policy
-    (write-allocate or no-write-allocate) based on specific position markers.
+    Parses a GPGPU-Sim configuration line (e.g., starting with '-gpgpu_cache:dl1')
+    to determine the cache's write policy (Write-Back/Write-Through) and
+    write allocation policy (Write-Allocate/No-Write-Allocate).
 
     Args:
-        line (str): A configuration line in GPGPU-Sim format, expected to have format like:
-            -gpgpu_cache:dl1 <sector?>:<nsets>:<bsize>:<assoc>,<rep>:<wr>:<alloc>:<wr_alloc>:<set_index_fn>,<mshr>:<N>:<merge>,<mq>:**<fifo_entry>
+        line (str): A configuration line string (e.g., "-gpgpu_cache:dl1 S:4:128:256,L:T:m:L:L,A:384:48,16:0,32").
 
     Returns:
-        tuple: A tuple containing (write_policy, write_allocation) where:
-            - write_policy is a WritePolicy enum value (WRITE_BACK or WRITE_THROUGH)
-            - write_allocation is a WriteAllocation enum value (WRITE_ALLOCATE or NO_WRITE_ALLOCATE)
-
-    Example:
-        >>> get_cache_policy("-gpgpu_cache:dl1 S:4:128:256,L:T:m:L:L,A:384:48,16:0,32")
-        (WritePolicy.WRITE_THROUGH, WriteAllocation.WRITE_ALLOCATE)
+        dict: A dictionary containing:
+            - 'write_policy' (WritePolicy): The parsed write policy enum.
+            - 'write_allocation' (WriteAllocation): The parsed write allocation enum.
     """
     line = line.split(" ")[1]
     # split by colon
@@ -212,6 +311,28 @@ def get_cache_policy(line: str) -> tuple:
 
 
 def read_config_file(config_file_path: str = None):
+    """
+    Read L1 and L2 cache policies from a GPGPU-Sim configuration file.
+
+    Parses the specified configuration file (or the default `configs/gpgpusim.config`)
+    to find lines defining the L1 data cache (`-gpgpu_cache:dl1`) and L2 data cache
+    (`-gpgpu_cache:dl2`) and extracts their write and allocation policies using
+    `get_cache_policy`.
+
+    Args:
+        config_file_path (str, optional): Path to the GPGPU-Sim config file.
+                                          Defaults to `configs/gpgpusim.config` relative
+                                          to this script's directory.
+
+    Returns:
+        Tuple[dict, dict]: A tuple containing two dictionaries:
+            - l1_config: Dictionary with 'write_policy' and 'write_allocation' for L1.
+            - l2_config: Dictionary with 'write_policy' and 'write_allocation' for L2.
+                         Returns empty dictionaries if config lines are not found.
+
+    Raises:
+        FileNotFoundError: If the specified or default config file does not exist.
+    """
     if config_file_path is None:
         config_file_path = os.path.join(
             os.path.dirname(__file__), "configs", "gpgpusim.config")
@@ -230,7 +351,80 @@ def read_config_file(config_file_path: str = None):
 
 
 class SimulationParser:
+    """
+    Parses Accel-Sim cache log lines for a single kernel to calculate lifetime statistics.
+
+    Processes log lines associated with one kernel launch, tracks cache line entries
+    and exits based on load/store operations and cache status (hit/miss), considering
+    the configured cache policies (write-allocate, write-back). It calculates the
+    lifetime for each cache line instance and aggregates statistics.
+
+    Attributes:
+        GPU_FREQ (int): GPU frequency in MHz.
+        CYCLE_TIME (float): GPU cycle time in nanoseconds.
+        log_path (str): Path to the log directory.
+        log_file (str): Base name of the log file.
+        kernel_name (str): Name of the kernel being processed.
+        kernel_id (int): ID of the kernel being processed.
+        sim_cycles (int): Simulation cycles for this kernel.
+        sim_insn (int): Instructions executed by this kernel.
+        ipc (float): Instructions per cycle for this kernel.
+        total_sim_cycles (int): Total simulation cycles up to this kernel.
+        total_sim_insn (int): Total instructions executed up to this kernel.
+        log_lines (list[str]): Log lines from `.sim_cache.log` for this kernel.
+        sector_size (int): Cache line size in bytes.
+        l1_size (int): L1 cache size in bytes.
+        l1_cache_lines (float): Number of cache lines in L1.
+        l2_size (int): L2 cache size in bytes.
+        l2_cache_lines (float): Number of cache lines in L2.
+        l1_lifetimes (list[LifetimeType]): List of completed L1 lifetime objects.
+        l2_lifetimes (list[LifetimeType]): List of completed L2 lifetime objects.
+        l1_most_recent_read (dict[int, int]): Maps L1 address to the cycle of its most recent read hit.
+        l2_most_recent_read (dict[int, int]): Maps L2 address to the cycle of its most recent read hit.
+        l1_current_lifetime_index (dict[int, int]): Maps L1 address to the index of its currently active lifetime in the internal list.
+        l2_current_lifetime_index (dict[int, int]): Maps L2 address to the index of its currently active lifetime in the internal list.
+        l1_lifetime_cycles (np.ndarray): Array of completed L1 lifetimes in cycles.
+        l1_lifetime_ns (np.ndarray): Array of completed L1 lifetimes in nanoseconds.
+        l2_lifetime_cycles (np.ndarray): Array of completed L2 lifetimes in cycles.
+        l2_lifetime_ns (np.ndarray): Array of completed L2 lifetimes in nanoseconds.
+        l1_read_count (int): Total L1 read operations.
+        l1_write_count (int): Total L1 write operations.
+        l2_read_count (int): Total L2 read operations.
+        l2_write_count (int): Total L2 write operations.
+        l1_read_cycles (list[int]): List of unique cycles with L1 reads.
+        l1_write_cycles (list[int]): List of unique cycles with L1 writes.
+        l2_read_cycles (list[int]): List of unique cycles with L2 reads.
+        l2_write_cycles (list[int]): List of unique cycles with L2 writes.
+        l1_read_cycle_count (int): Count of unique cycles with L1 reads.
+        l1_write_cycle_count (int): Count of unique cycles with L1 writes.
+        l2_read_cycle_count (int): Count of unique cycles with L2 reads.
+        l2_write_cycle_count (int): Count of unique cycles with L2 writes.
+        l1_unique_addrs (int): Count of unique addresses seen in L1.
+        l2_unique_addrs (int): Count of unique addresses seen in L2.
+        l1_zero_count (int): Count of L1 lifetimes calculated as zero or incomplete.
+        l2_zero_count (int): Count of L2 lifetimes calculated as zero or incomplete.
+        l1_lifetimes_count (int): Count of valid, non-zero L1 lifetimes calculated.
+        l2_lifetimes_count (int): Count of valid, non-zero L2 lifetimes calculated.
+        l1_write_policy (WritePolicy): L1 write policy enum.
+        l1_write_allocation (WriteAllocation): L1 write allocation enum.
+        l2_write_policy (WritePolicy): L2 write policy enum.
+        l2_write_allocation (WriteAllocation): L2 write allocation enum.
+    """
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str, kernel_name: str = None, config_file_path: str = None):
+        """
+        Initialize the SimulationParser for a specific kernel.
+
+        Args:
+            kernel (dict): Dictionary containing kernel metadata and log lines from `read_cache_log`.
+            log_file_path (str): Path to the log directory.
+            log_file_base (str): Base name of the log files.
+            kernel_name (str, optional): Actual kernel name (e.g., from `kernels.csv`). Defaults to None.
+            config_file_path (str, optional): Path to the GPGPU-Sim config file. Required.
+
+        Raises:
+            AssertionError: If `config_file_path` is None.
+            FileNotFoundError: If the config file cannot be read by `read_config_file`.
+        """
         # Constants
         # Lovelace GPU has frequency of 2235
         self.GPU_FREQ = int(os.getenv('GPU_FREQ', 1593))
@@ -297,11 +491,40 @@ class SimulationParser:
         self.l2_write_allocation = l2_config["write_allocation"]
 
     def process_cycle(self, line: str) -> int:
+        """
+        Extract the simulation cycle number from a log line.
+
+        Args:
+            line (str): A log line containing 'Cycle <num>:'.
+
+        Returns:
+            int: The extracted cycle number.
+
+        Raises:
+            ValueError: If the cycle number cannot be parsed as an integer.
+            IndexError: If the line format is unexpected.
+        """
         cycle_str = line.split("Cycle ")[1].split()[0]
         cycle = int(cycle_str.strip(":"))
         return cycle
 
     def process_line(self, line: str):
+        """
+        Process a single cache log line to update lifetime tracking.
+
+        Parses the line to identify L1 or L2 cache accesses, address, cycle,
+        status (hit/miss), and operation type (load/store). Updates the internal
+        lifetime tracking structures (`l1_lifetimes`, `l2_lifetimes`,
+        `l1_current_lifetime_index`, `l2_current_lifetime_index`,
+        `l1_most_recent_read`, `l2_most_recent_read`) based on the access and
+        configured cache policies. Also updates read/write counters.
+
+        Args:
+            line (str): The cache log line to process.
+
+        Returns:
+            None: Modifies internal state.
+        """
         # Process L1 cache lines
         # GPGPU-Sim Cycle 11097: Load instr from L1D cache at SM 0 bank 3 addr 2d61c4e0 status 2
         if "L1D cache at SM" in line:
@@ -432,6 +655,23 @@ class SimulationParser:
                 return
 
     def parse_log_file(self) -> list:
+        """
+        Parse all log lines for the kernel and finalize lifetime calculations.
+
+        Iterates through `self.log_lines`, calling `process_line` for each.
+        After processing all lines, it finalizes any remaining active lifetimes
+        using the `l1_most_recent_read` and `l2_most_recent_read` dictionaries.
+        Calculates lifetime durations in cycles and nanoseconds, storing them in
+        `l1_lifetime_cycles`, `l1_lifetime_ns`, etc. Updates final counts for
+        unique addresses and zero/incomplete lifetimes.
+
+        Returns:
+            list: A list containing the state needed to continue parsing for the
+                  next kernel: `[l1_lifetimes_incomplete, l2_lifetimes_incomplete,
+                  l1_most_recent_read, l2_most_recent_read]`.
+                  `l1_lifetimes_incomplete` and `l2_lifetimes_incomplete` are lists
+                  of `LifetimeType` objects whose `end` cycle is still None.
+        """
         
         print(len(self.l1_lifetimes), len(self.l2_lifetimes))
         
@@ -523,6 +763,30 @@ class SimulationParser:
         ]
 
     def get_instruction_stats(self):
+        """
+        Calculate instruction frequencies and cache utilization statistics.
+
+        Computes L1/L2 load/store frequencies (in MHz) based on the number of
+        unique cycles with corresponding operations and the total simulation cycles
+        for the kernel. Also calculates overall load/store frequencies and
+        L1/L2 cache utilization based on unique addresses accessed.
+
+        Returns:
+            dict: A dictionary containing various statistics:
+                - 'kernel_name', 'kernel_id'
+                - 'l1_load_count', 'l1_store_count': Total L1 operations.
+                - 'l1_read_cycles', 'l1_write_cycles': Unique cycles with L1 ops.
+                - 'l1_load_frequency', 'l1_store_frequency': Frequencies in MHz.
+                - 'l2_load_count', 'l2_store_count': Total L2 operations.
+                - 'l2_read_cycles', 'l2_write_cycles': Unique cycles with L2 ops.
+                - 'l2_load_frequency', 'l2_store_frequency': Frequencies in MHz.
+                - 'l1_unique_addrs', 'l2_unique_addrs': Unique addresses accessed.
+                - 'l1_utilization', 'l2_utilization': Cache utilization ratios.
+                - 'load_count', 'store_count': Total unique cycles with loads/stores.
+                - 'load_frequency', 'store_frequency': Overall frequencies in MHz.
+                - 'l1_zero_count', 'l2_zero_count': Counts of zero/incomplete lifetimes.
+                - 'l1_lifetimes_count', 'l2_lifetimes_count': Counts of valid lifetimes.
+        """
         if self.sim_cycles > 0:
             l1_load_freq = self.GPU_FREQ * self.l1_read_cycle_count / self.sim_cycles
             l1_store_freq = self.GPU_FREQ * self.l1_write_cycle_count / self.sim_cycles
@@ -578,6 +842,20 @@ class SimulationParser:
         }
 
     def fine_grained_df(self):
+        """
+        Create DataFrames containing fine-grained lifetime data for L1 and L2 caches.
+
+        Generates two pandas DataFrames, one for L1 and one for L2, containing
+        individual cache line lifetime entries. Each row represents a completed
+        lifetime instance.
+
+        Returns:
+            Tuple[pd.DataFrame, pd.DataFrame]: A tuple containing:
+                - l1_df: DataFrame with columns 'kernel_id', 'address' (hex),
+                         'lifetime_cycles', 'lifetime_ns'.
+                - l2_df: DataFrame with columns 'kernel_id', 'address' (hex),
+                         'lifetime_cycles', 'lifetime_ns'.
+        """
         # Use valid lifetimes computed in parse_log_file
         min_l1_len = len(self.l1_lifetime_cycles)
         min_l2_len = len(self.l2_lifetime_cycles)
@@ -598,7 +876,20 @@ class SimulationParser:
         return l1_df, l2_df
 
     def coarse_grained_dict(self):
-        """Dump the kernel-level cache lifetime data to CSV files."""
+        """
+        Generate a dictionary containing coarse-grained, kernel-level statistics.
+
+        Aggregates lifetime data (mean, median, 90th percentile, max) and combines
+        it with instruction statistics from `get_instruction_stats()` and cache
+        configuration details into a single dictionary summarizing the kernel's behavior.
+
+        Returns:
+            dict: A dictionary containing aggregated statistics for the kernel,
+                  including lifetime metrics (mean, median, etc. in microseconds),
+                  instruction counts and frequencies, utilization, cache configuration,
+                  and lifetime counts. Keys match the column names used for the
+                  coarse-grained CSV output.
+        """
         # Check if lifetime data is empty
         if len(self.l1_lifetime_ns) == 0:
             l1_mean, l1_median, l1_90, l1_max = 0, 0, 0, 0
@@ -659,6 +950,24 @@ class SimulationParser:
         }
 
     def import_cache_states(self, cache_states):
+        """
+        Import cache state from the previous kernel to continue lifetime tracking.
+
+        Takes the state returned by `parse_log_file` from the previously processed
+        kernel and initializes the current parser instance with it. This allows
+        lifetimes spanning across kernel boundaries to be tracked correctly.
+
+        Args:
+            cache_states (list): The list returned by `parse_log_file` containing
+                                 incomplete lifetimes and most recent read dictionaries.
+                                 `[l1_lifetimes_incomplete, l2_lifetimes_incomplete,
+                                 l1_most_recent_read, l2_most_recent_read]`.
+
+        Returns:
+            None: Updates internal state (`l1_lifetimes`, `l2_lifetimes`,
+                  `l1_most_recent_read`, `l2_most_recent_read`,
+                  `l1_current_lifetime_index`, `l2_current_lifetime_index`).
+        """
         # Unpack the cache states
         l1_lifetimes, l2_lifetimes, self.l1_most_recent_read, self.l2_most_recent_read = cache_states
         # Assign the lifetimes to the class variables
@@ -677,6 +986,29 @@ class SimulationParser:
 
 
 def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
+    """
+    Main function to run the simulation log parsing process for all kernels.
+
+    Reads the grouped kernel data using `read_cache_log`, iterates through each
+    kernel, creates a `SimulationParser` instance, imports state from the previous
+    kernel (if any), parses the current kernel's logs, and collects both
+    fine-grained (per-lifetime) and coarse-grained (per-kernel) statistics.
+    Finally, saves the aggregated statistics to CSV files using Dask DataFrames.
+
+    Args:
+        log_file_path (str): Path to the directory containing the log files.
+        log_file_base (str): Base name of the log files (e.g., "program_timestamp").
+        config_file_path (str): Path to the GPGPU-Sim configuration file used for simulation.
+
+    Returns:
+        None: Generates CSV output files:
+              - `<log_file_base>.sim.csv` (coarse-grained kernel stats)
+              - `<log_file_base>.sim_l1.csv` (fine-grained L1 lifetimes)
+              - `<log_file_base>.sim_l2.csv` (fine-grained L2 lifetimes)
+
+    Raises:
+        SystemExit: If no kernels are found in the log file.
+    """
     groups = read_cache_log(log_file_path, log_file_base)
     kernel_names = read_function_names(log_file_path, log_file_base)
     overall_load = 0

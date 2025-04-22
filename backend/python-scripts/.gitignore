@@ -1,2 +1,4 @@
 kernelslist.g
 __pycache__/
+*.csv
+kernelslist.g

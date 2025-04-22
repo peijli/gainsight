@@ -14,6 +14,11 @@
 
 """
 Class to run Nsight Compute and NVBit on a given program with the specified arguments.
+
+Provides methods to execute NVIDIA Nsight Compute (ncu) and a custom NVBit tool
+for profiling GPU applications. It handles environment setup, command construction,
+and log file management.
+
 The ability to run this script as a standalone program is deprecated.
 Please use ncu_exec.py instead.
 """
@@ -26,7 +31,23 @@ from datetime import datetime
 
 
 class NsightNVBitRunner:
+    """
+    A runner class to execute Nsight Compute and NVBit profiling tools.
+
+    Manages the configuration and execution of Nsight Compute (ncu) and a custom
+    NVBit tool (`ncu-nvbit.so`) on a specified target program. It sets up
+    necessary environment variables, constructs command lines, runs the tools,
+    and manages output log files.
+
+    Attributes:
+        program (str): Path to the executable program or interpreter.
+        program_args (List[str]): Arguments for the target program.
+        log_file_name (str): Base name for generated log files (e.g., program_timestamp).
+        log_file_path (str): Directory path where log files are stored.
+        mangled (bool): Flag indicating whether to use mangled kernel names (primarily for NVBit).
+    """
     def __init__(self):
+        """Initialize the NsightNVBitRunner with default None values."""
         # Initialize member variables that will hold the state from main.
         self.program = None
         self.program_args = None
@@ -34,8 +55,20 @@ class NsightNVBitRunner:
         self.log_file_path = None
         self.mangled = True
 
-
     def init_from_params(self, program_name, program_args, log_file_name, log_file_path, mangled=True):
+        """
+        Initialize the runner with explicitly provided parameters.
+
+        Args:
+            program_name (str): The program executable or interpreter name/path.
+            program_args (List[str]): List of arguments for the program.
+            log_file_name (str): Base name for log files.
+            log_file_path (str): Directory path for log files.
+            mangled (bool): Whether to use mangled kernel names. Defaults to True.
+
+        Returns:
+            None
+        """
         # Initialize the class with the provided arguments.
         self.program = program_name
         self.program_args = program_args
@@ -43,8 +76,22 @@ class NsightNVBitRunner:
         self.log_file_path = log_file_path
         self.mangled = mangled 
 
-
     def init_from_program(self, program_name, program_args, mangled=True):
+        """
+        Initialize the runner based on program name and arguments.
+
+        Determines the actual executable (handling Python scripts), generates
+        log file names and paths based on the program name and timestamp, and
+        prints a configuration summary.
+
+        Args:
+            program_name (str): The program executable or script name/path.
+            program_args (List[str]): List of arguments for the program/script.
+            mangled (bool): Whether to use mangled kernel names. Defaults to True.
+
+        Returns:
+            None
+        """
         self.program = os.path.realpath(program_name)
         output_program_name = os.path.basename(program_name)
         self.program_args = program_args
@@ -77,11 +124,19 @@ class NsightNVBitRunner:
 
     def get_metrics(self):
         """
-        Get the metrics to collect for Nsight Compute profiling.
-        The metrics are read from the 'metrics_list.json' file in the same directory as this script.
+        Load and return the list of Nsight Compute metrics from a JSON file.
+
+        Reads metrics specified in 'metrics_list.json' located in the same
+        directory as this script. The JSON file should contain a dictionary where
+        values are lists of metric names.
 
         Returns:
-            str: A comma-separated string of the metrics to collect.
+            str: A comma-separated string of all metric names found in the JSON file.
+
+        Raises:
+            FileNotFoundError: If 'metrics_list.json' is not found.
+            ValueError: If 'metrics_list.json' is empty or contains no metrics.
+            json.JSONDecodeError: If 'metrics_list.json' is not valid JSON.
         """
         metrics_path = os.path.join(
             os.path.dirname(__file__), "metrics_list.json")
@@ -97,11 +152,22 @@ class NsightNVBitRunner:
 
     def run_nvbit(self, dry_run=True):
         """
-        Run NVBit on the specified program with the given arguments.
+        Run the custom NVBit tool (`ncu-nvbit.so`) on the target program.
+
+        Sets up the environment (CUDA_INJECTION64_PATH, etc.), constructs the
+        command, and executes the program under the NVBit tool. If `dry_run` is False,
+        it captures the output to a `.nvbit` log file.
 
         Args:
-            program (str): The program to run.
-            args (list): The arguments to pass to the program.
+            dry_run (bool): If True, print the command without executing it.
+                            Defaults to True.
+
+        Returns:
+            str: The full path to the generated `.nvbit` output file.
+
+        Raises:
+            FileNotFoundError: If the `ncu-nvbit.so` library is not found and cannot be compiled.
+            subprocess.CalledProcessError: If the NVBit execution fails (when dry_run=False).
         """
         nvbit_lib = os.path.join(
             os.getenv('PROJECT_ROOT', '.'),
@@ -134,16 +200,24 @@ class NsightNVBitRunner:
 
     def run_ncu(self, dry_run=True):
         """
-        Run Nsight Compute on the specified program with the given arguments.
-        TODO: Add support for custom Nsight Compute metrics.
+        Run NVIDIA Nsight Compute (ncu) on the target program.
+
+        Constructs the `ncu` command line with specified metrics (from `get_metrics`),
+        configuration flags (e.g., `--force-overwrite`, `--replay-mode`), and output
+        options (`--export`). Sets the `TMPDIR` environment variable. If `dry_run` is False,
+        it executes `ncu` and captures its command-line output to a `.exec_ncu.log` file.
+        The main report is saved to a `.ncu-rep` file.
 
         Args:
-            program (str): The program to run.
-            args (list): The arguments to pass to the program.
+            dry_run (bool): If True, print the command without executing it.
+                            Defaults to True.
+
+        Returns:
+            str: The full path to the generated `.ncu-rep` report file.
 
         Raises:
-            FileNotFoundError: If the Nsight Compute CLI is not found.
-            subprocess.CalledProcessError: If the Nsight Compute execution fails.
+            FileNotFoundError: If the `ncu` executable is not found in the expected CUDA path.
+            subprocess.CalledProcessError: If the `ncu` execution fails (when dry_run=False).
         """
         ncu = os.path.join(os.getenv('CUDA_INSTALL_PATH',
                            '/usr/local/cuda'), 'bin', 'ncu')

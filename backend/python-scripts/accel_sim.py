@@ -48,6 +48,9 @@ Output:
     - <program_name>_<timestamp>.sim.csv: The CSV file containing the kernel-level simulation statistics in tabular format.
     - <program_name>_<timestamp>.sim_l1.csv: The L1 cache lifetime statistics in tabular format.
     - <program_name>_<timestamp>.sim_l2.csv: The L2 cache lifetime statistics in tabular format.
+    - <program_name>_<timestamp>.frontend.json: JSON output from the frontend post-processing script.
+    - <program_name>_<timestamp>.postprocess.log: Log output from the frontend post-processing script.
+    - <program_name>_<timestamp>.sim_cmd.log: The command used to run the simulation.
 """
 
 
@@ -66,6 +69,18 @@ from pks import PrincipalKernelSelector
 
 
 def parse_args():
+    """
+    Parse command-line arguments for the Accel-Sim runner script.
+
+    Defines and parses arguments related to program execution, simulation options,
+    tracing, sampling, and post-processing.
+
+    Returns:
+        argparse.Namespace: An object containing the parsed command-line arguments.
+            Includes attributes like `program`, `args`, `sample`, `arch`, `delete`,
+            `verbose`, `rename`, `trace_only`, `replay_only`, `post_process`,
+            `sample_delete`, `no_write_allocate`, `ncu_file`.
+    """
     # echo "Usage: ./generate_traces.sh [--sample] <program> <args>"
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -150,11 +165,46 @@ def parse_args():
 
 
 class AccelSimRunner:
+    """
+    Manages the process of running Accel-Sim, including tracing, sampling, and simulation.
+
+    This class encapsulates the steps required to profile a GPU program using Accel-Sim:
+    1. Optionally run Nsight Compute and Principal Kernel Selection (PKS) for sampling.
+    2. Run the NVBit tracer to generate SASS instruction traces.
+    3. Run the Accel-Sim GPGPU simulator on the generated (or sampled) traces.
+    4. Run post-processing scripts to analyze simulation output and generate reports.
+
+    Attributes:
+        program (str): Absolute path to the executable program or Python interpreter.
+        program_args (List[str]): List of arguments to pass to the program.
+        arch (str): Target GPU architecture for simulation (e.g., "SM90_H100").
+        verbose (bool): Flag to enable verbose logging during simulation.
+        delete (bool): Flag to delete existing trace directory before tracing.
+        pwd (str): The original working directory from where the script was invoked.
+        original_cwd (str): The original current working directory (same as pwd).
+        log_file_name (str): Base name for log files (program_timestamp).
+        log_file_path (str): Path to the directory where logs are stored.
+        kernelslist_g (str): Path to the kernelslist.g file within the trace directory.
+        ncu_file (str): Path to an existing NCU report file to use for sampling.
+    """
     def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None, ncu_file=None):
         """
-        Initialize the AccelSimRunner with the program, arguments, and log configuration.
+        Initialize the AccelSimRunner.
 
-        TODO: configure different architectures
+        Sets up paths, log file names, and configuration based on input arguments.
+        Determines the actual executable and arguments, handling Python scripts.
+
+        Args:
+            program (str): The program to profile (path or name like 'python').
+            args (List[str]): Arguments to pass to the program.
+            arch (str): Target GPU architecture. Defaults to "SM90_H100".
+            verbose (bool): Enable verbose simulation output. Defaults to False.
+            delete (bool): Delete existing trace directory. Defaults to False.
+            rename (str, optional): Custom base name for log files. Defaults to None.
+            ncu_file (str, optional): Path to an existing NCU report for sampling. Defaults to None.
+
+        TODO:
+            - Configure different architectures more robustly.
         """
         # Convert program to absolute path if it's a relative path
         self.program = os.path.abspath(program) if not program in [
@@ -203,7 +253,22 @@ class AccelSimRunner:
 
     def run_tracer(self, sample=False):
         """
-        Run the NVBit tracer on the program to generate SASS traces.
+        Run the NVBit tracer to generate SASS instruction traces for the program.
+
+        Sets up the environment for the NVBit tracer tool, executes the target program
+        under the tracer, and then runs the post-processing script to convert raw
+        traces into the format required by Accel-Sim (`.traceg` files). Optionally
+        deletes the intermediate `.trace` files.
+
+        Args:
+            sample (bool): Whether kernel sampling is enabled (passed as SAMPLE env var).
+                           Defaults to False.
+
+        Returns:
+            str: The path to the directory containing the generated traces.
+
+        Raises:
+            FileNotFoundError: If the target program executable does not exist.
         """
         trace_path = os.path.join(self.log_file_path, 'traces')
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
@@ -272,7 +337,21 @@ class AccelSimRunner:
 
     def run_accel_sim(self, no_write_allocate=False):
         """
-        Run the Accel-Sim simulator on the generated traces.
+        Run the Accel-Sim GPGPU simulator on the generated traces.
+
+        Sets up the environment for Accel-Sim, constructs the command line with
+        appropriate configuration files (including handling the write-allocate setting),
+        and executes the simulator. It captures and redirects the simulator's output
+        to different log files (`.sim_cache.log`, `.sim.log`, `.sim_verbose.log`)
+        based on regex patterns.
+
+        Args:
+            no_write_allocate (bool): If True, uses a simulator configuration file
+                                      that disables write allocation in caches.
+                                      Defaults to False.
+
+        Returns:
+            None: Executes the simulation and writes log files.
         """
         # Get and set the environment variables
         env = os.environ.copy()
@@ -380,7 +459,24 @@ class AccelSimRunner:
 
     def run_sampling(self, sample_delete=False):
         """
-        Run the program with kernel sampling using principal kernel selection (PKS).
+        Perform kernel sampling using Nsight Compute and Principal Kernel Selection (PKS).
+
+        If an NCU report (`self.ncu_file`) is not provided, it first runs Nsight Compute
+        to generate one. Then, it runs the `PrincipalKernelSelector` on the NCU report
+        to identify representative kernels. It renames the original `kernelslist.g`
+        (if it exists) to `kernelslist.old.g` and generates a new `kernelslist.g`
+        containing only the selected kernels. Optionally deletes trace files not
+        corresponding to the selected kernels.
+
+        Args:
+            sample_delete (bool): If True, delete trace files (`.traceg`) that are
+                                  not selected by PKS. Defaults to False.
+
+        Returns:
+            str: The path to the directory containing the potentially modified `kernelslist.g`.
+
+        Raises:
+            Exception: Propagates exceptions raised during NCU execution or PKS analysis.
         """
         trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
@@ -431,7 +527,20 @@ class AccelSimRunner:
 
     def run_post_processing(self, config_file, sample=False):
         """
-        Run the post-processing step to generate the simulation results.
+        Run post-processing scripts on the simulation results.
+
+        First, runs the `accel_sim_parser.run_parser` function to generate CSV summaries
+        (`*.sim.csv`, `*.sim_l1.csv`, `*.sim_l2.csv`) from the simulation cache log.
+        Second, runs the `gain_cell_frontend.py` script to generate a JSON file
+        (`*.frontend.json`) for visualization or further analysis.
+
+        Args:
+            config_file (str): Path to the GPGPU-Sim configuration file used during simulation.
+            sample (bool): Flag indicating if sampling was used (passed to frontend script).
+                           Defaults to False.
+
+        Returns:
+            None: Executes post-processing scripts and generates output files.
         """
         cache_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.csv")
@@ -442,11 +551,6 @@ class AccelSimRunner:
         frontend_scripts_path = os.path.join(
             frontend_path, 'gain_cell_frontend.py')
         sample_string = "--sample" if sample else ""
-        # Run the frontend script with cache_log_path as argument in the working directory of frontend_path
-        # subprocess.run(
-        #     [sys.executable, frontend_scripts_path, cache_log_path],
-        #     cwd=frontend_path
-        # )
         postprocess_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.postprocess.log")
         postprocess_log_file = open(postprocess_log_path, 'w')
@@ -548,10 +652,6 @@ if __name__ == "__main__":
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(
             frontend_path, 'gain_cell_frontend.py')
-        # subprocess.run(
-        #     [sys.executable, frontend_scripts_path, cache_log_path],
-        #     cwd=frontend_path
-        # )
         postprocess_log_path = os.path.join(
             log_file_path, f"{log_file_name}.postprocess.log")
         postprocess_log_file = open(postprocess_log_path, 'w')

@@ -71,6 +71,8 @@ class PrincipalKernelSelector:
         kernel_df (pd.DataFrame): DataFrame with kernel details and cluster assignments.
         cluster_df (pd.DataFrame): DataFrame with cluster details and centroids.
         output_dir (str): Directory for saving output files.
+        bypass (bool): Flag indicating if PKS should be bypassed (e.g., for few kernels).
+        sum_lts_t_sectors_op_write (float): Sum of 'lts__t_sectors_op_write.sum' for all kernels.
     """
 
     def __init__(self, ncu_input_file: str, output_dir: str = None):
@@ -83,7 +85,9 @@ class PrincipalKernelSelector:
                 directory of this script.
 
         Raises:
-            ValueError: If the input file contains fewer than 2 kernels.
+            ValueError: If the input file contains fewer than 2 kernels (unless bypass is triggered).
+            FileNotFoundError: If the metrics_list.json file is not found.
+            ImportError: If the ncu_report module cannot be imported.
         """
         # Class member variables for main-function state
         self.metrics = None
@@ -157,12 +161,12 @@ class PrincipalKernelSelector:
 
         Args:
             data (pd.DataFrame): DataFrame containing kernel metrics.
-            var_threshold (float): Variance threshold for PCA dimensionality reduction.
+            var_threshold (float): Variance threshold for PCA dimensionality reduction. Defaults to 0.95.
 
         Returns:
             Tuple[pd.DataFrame, np.ndarray]: A tuple containing:
-                - DataFrame with transformed data
-                - Raw numpy array of transformed data
+                - pd.DataFrame: DataFrame with transformed data, columns named 'PC0', 'PC1', etc.
+                - np.ndarray: Raw numpy array of the transformed data.
         """
         # Create a copy to avoid modifying original data
         data_copy = data.copy()
@@ -188,15 +192,19 @@ class PrincipalKernelSelector:
     def kmeans(self, data: pd.DataFrame, n_clusters: int = 3) -> Tuple[np.ndarray, np.ndarray, float]:
         """Perform K-means clustering with a specified number of clusters.
 
+        Calculates cluster assignments, centroids, and a custom score based on the
+        difference between the sum of 'lts__t_sectors_op_write.sum' for centroid-representative
+        kernels (weighted by cluster size) and the total sum for all kernels.
+
         Args:
             data (pd.DataFrame): Data to cluster (typically PCA-transformed).
-            n_clusters (int): Number of clusters to form.
+            n_clusters (int): Number of clusters to form. Defaults to 3.
 
         Returns:
             Tuple[np.ndarray, np.ndarray, float]: A tuple containing:
-                - Array of cluster labels for each data point
-                - Array of cluster centers
-                - Davies-Bouldin score (lower is better)
+                - np.ndarray: Array of cluster labels for each data point.
+                - np.ndarray: Array of cluster centers (centroids).
+                - float: Custom score representing the relative error in 'lts__t_sectors_op_write.sum'.
         """
         # Apply K-means clustering
         kmeans_result = KMeans(
@@ -209,7 +217,6 @@ class PrincipalKernelSelector:
         centers = kmeans_result.cluster_centers_
         
         cluster_lts_t_sectors_op_write = 0
-
 
         for i, center in enumerate(centers):
             closest_cluster = i
@@ -235,23 +242,26 @@ class PrincipalKernelSelector:
             lts_t_sectors_op_write = original_data["lts__t_sectors_op_write.sum"]
             cluster_lts_t_sectors_op_write += lts_t_sectors_op_write * num_kernels
             
+        # Calculate custom score based on write count difference
         score = np.abs(cluster_lts_t_sectors_op_write -
                        self.sum_lts_t_sectors_op_write) / self.sum_lts_t_sectors_op_write
 
-        # Calculate Davies-Bouldin score for cluster validation
+        # Return labels, centers, and the custom score
         return kmeans_result.labels_, kmeans_result.cluster_centers_, score
 
     def kmeans_scan(self, data: pd.DataFrame, lower_bound: int = 2, upper_bound: int = 20) -> None:
         """Find optimal number of clusters by scanning a range of values.
 
-        Tries K-means with different numbers of clusters and selects the one with
-        the lowest Davies-Bouldin score (or within 5% of the lowest score, to
-        favor fewer clusters when scores are similar).
+        Tries K-means with different numbers of clusters (from lower_bound to upper_bound).
+        Selects the number of clusters corresponding to the lowest custom score calculated by `kmeans`.
+        If multiple cluster counts yield scores within 5% of the minimum, the one with the
+        fewest clusters is chosen. Updates class attributes `cluster_count`, `kernel_df`,
+        and `cluster_df` with the results of the best clustering.
 
         Args:
-            data (pd.DataFrame): Data to cluster.
-            lower_bound (int): Minimum number of clusters to try.
-            upper_bound (int): Maximum number of clusters to try.
+            data (pd.DataFrame): Data to cluster (typically PCA-transformed).
+            lower_bound (int): Minimum number of clusters to try. Defaults to 2.
+            upper_bound (int): Maximum number of clusters to try. Defaults to 20.
 
         Returns:
             None: Updates class attributes with clustering results.
@@ -305,12 +315,14 @@ class PrincipalKernelSelector:
     def select_centroid(self) -> None:
         """Select representative kernels by finding points closest to cluster centers.
 
-        For each cluster, identifies the kernel closest to the cluster center and
-        marks it as the representative (centroid) for that cluster. Updates both
-        kernel_df and cluster_df with centroid information.
+        For each cluster identified by K-means, this method finds the kernel
+        (data point) in the PCA space that is closest to the cluster's center
+        (centroid) using Euclidean distance. It marks this kernel as the
+        representative for that cluster. Updates both `kernel_df` and `cluster_df`
+        with centroid information (Kernel ID and Name).
 
         Returns:
-            None: Updates kernel_df and cluster_df with centroid information.
+            None: Updates `kernel_df` and `cluster_df` with centroid information.
         """
         # For each cluster, find the kernel closest to the center
         centroid_kernel_ids = []
@@ -367,15 +379,17 @@ class PrincipalKernelSelector:
     def generate_kernelslist(self, delete: bool = False) -> None:
         """Generate a list file containing the selected representative kernels.
 
-        Creates a kernelslist.g file in the output directory that lists the
-        trace files corresponding to the selected centroid kernels.
+        Creates a `kernelslist.g` file in the `output_dir`. This file lists the
+        trace file names (e.g., `kernel-1.traceg`, `kernel-5.traceg`) corresponding
+        to the selected centroid kernels. Optionally, deletes trace files in the
+        `output_dir` that do not correspond to the selected centroids.
 
         Args:
-            delete (bool): If True, deletes the traces that are not selected.
-                Defaults to False.
+            delete (bool): If True, deletes trace files (`*.traceg`) in the `output_dir`
+                           that are not selected as centroids. Defaults to False.
 
         Returns:
-            None: Writes kernelslist.g to the output directory.
+            None: Writes `kernelslist.g` to the output directory and potentially deletes files.
         """
         # Get unique centroid kernel IDs (already 1-indexed from run_pks)
         centroid_ids = self.cluster_df["Centroid Kernel ID"].unique()
@@ -400,12 +414,16 @@ class PrincipalKernelSelector:
     def generate_kernels_csv(self) -> None:
         """Generate CSV files containing the kernel and cluster data.
 
-        Creates two CSV files:
-        - kernels.csv: Contains information about all kernels and their assignments
-        - clusters.csv: Contains information about clusters and their centroids
+        Creates two CSV files in the `output_dir`:
+        - `kernels.csv`: Contains information about all kernels, including their
+          original ID, name, assigned cluster ID, and the ID of the centroid
+          representing their cluster.
+        - `clusters.csv`: Contains information about each cluster, including its ID,
+          the number of kernels it contains, and the ID and name of its
+          representative centroid kernel.
 
         Returns:
-            None: Writes CSV files to the output directory.
+            None: Writes `kernels.csv` and `clusters.csv` to the output directory.
         """
         # Export kernel_df to CSV
         self.kernel_df.to_csv(os.path.join(
@@ -424,14 +442,19 @@ class PrincipalKernelSelector:
     def run_pks(self, output_file: str = None, delete: bool = False) -> None:
         """Execute the complete Principal Kernel Selection workflow.
 
-        Performs PCA, finds optimal cluster count, selects representative kernels,
-        and generates output files containing the results.
+        Performs PCA on the kernel metrics, finds the optimal number of clusters
+        using K-means scanning, selects representative centroid kernels for each cluster,
+        and generates output files (`kernelslist.g`, `kernels.csv`, `clusters.csv`)
+        summarizing the results. If the number of kernels is small (<= 20),
+        it bypasses the PCA and clustering steps, treating each kernel as its own cluster.
 
         Args:
-            output_file (str, optional): Path to the output kernelslist file. If None, 
-                will use the default path in output_dir.
-            delete (bool): If True, deletes the traces that are not selected.
-                Defaults to False.
+            output_file (str, optional): Path to the output `kernelslist.g` file.
+                If None, defaults to `kernelslist.g` within the `output_dir`.
+                The directory of this file will be used as the output directory
+                for other generated files (`.csv`). Defaults to None.
+            delete (bool): If True, deletes non-centroid trace files during the
+                           `generate_kernelslist` step. Defaults to False.
 
         Returns:
             None: Generates output files with the results of the analysis.
