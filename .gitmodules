@@ -2,18 +2,9 @@
 	path = backend/accel-sim
 	url = git@code.stanford.edu:tambe-lab/accel-sim.git
 	branch = dev
-[submodule "backend/esp-systolic-array"]
-	path = backend/esp-systolic-array
-	url = git@code.stanford.edu:tambe-lab/esp-systolic-array.git
 [submodule "lib/nvbit_release"]
 	path = lib/nvbit_release
 	url = git@code.stanford.edu:tambe-lab/nvbit-1.7.git
-[submodule "workloads/accel-sim-benchmarks"]
-	path = workloads/accel-sim-benchmarks
-	url = git@code.stanford.edu:tambe-lab/accel-sim-benchmarks.git
-[submodule "workloads/pytorch-examples"]
-	path = workloads/pytorch-examples
-	url = git@code.stanford.edu:tambe-lab/pytorch-examples.git
 [submodule "lib/pybind11"]
 	path = lib/pybind11
 	url = https://github.com/pybind/pybind11.git
