@@ -126,5 +126,8 @@ WORKDIR /gainsight
 RUN --mount=type=ssh git fetch --all
 RUN --mount=type=ssh git reset --hard origin/master
 RUN --mount=type=ssh git submodule update --init --recursive
+# Make Polybench binaries
+WORKDIR /gainsight/workloads/polybenchGpu/CUDA
+RUN bash compileCodes.sh
 
 # TODO: run pipe cleaner

@@ -52,20 +52,32 @@ PYTHON_VERSION=$(python -c "import sys; print(f'{sys.version_info.major}.{sys.ve
 echo "PYTHON_VERSION: $PYTHON_VERSION"
 
 # Configure CUDA installation from conda
-export CUDA_INSTALL_PATH="$CONDA_PREFIX"
+# Use which nvcc command to get path to CUDA toolkit
+export CUDA_INSTALL_PATH=$(dirname $(dirname $(which nvcc)))
 echo "CUDA_INSTALL_PATH: $CUDA_INSTALL_PATH"
-# Configure CUDNN installation from conda
-export CUDNN_PATH="$CONDA_PREFIX/lib/python$PYTHON_VERSION/site-packages/nvidia/cudnn"
-echo "CUDNN_PATH: $CUDNN_PATH"
-
 export PATH=$CUDA_INSTALL_PATH/bin:$PATH
 # Since ld is dumb as rocks and couldn't tell the difference between lib64 and lib
 ln -sfn $CONDA_PREFIX/lib $CONDA_PREFIX/lib64
-ln -sfn $CUDNN_PATH/lib $CUDNN_PATH/lib64
-# Get rid of system CUDA load library path
-export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH/lib64:$CUDNN_PATH/lib:$CONDA_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib:"
+
+# Configure CUDNN installation if CUDA is installed at CONDA_PREFIX
+if [ "$CUDA_INSTALL_PATH" == "$CONDA_PREFIX" ]; then
+    export CUDNN_PATH="$CONDA_PREFIX/lib/python$PYTHON_VERSION/site-packages/nvidia/cudnn"
+    echo "CUDNN_PATH: $CUDNN_PATH"
+    ln -sfn $CUDNN_PATH/lib $CUDNN_PATH/lib64
+    export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH/lib64:$CUDNN_PATH/lib:$CONDA_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib:$LD_LIBRARY_PATH"
+    export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDNN_PATH/lib64 -L$CUDNN_PATH/lib -L$CUDA_INSTALL_PATH -L$CONDA_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
+    export PYTHONPATH=$CONDA_PREFIX/nsight-compute/2022.3.0/extras/python:$PYTHONPATH
+else
+    # If CUDA is not installed at CONDA_PREFIX, set CUDNN_PATH to the default location
+    export CUDNN_PATH="/usr/local/cuda"
+    echo "CUDNN_PATH: $CUDNN_PATH"
+    # Get rid of system CUDA load library path
+    export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CONDA_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib:"
+    export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDA_INSTALL_PATH -L$CONDA_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
+fi
+
 echo "LD_LIBRARY_PATH: $LD_LIBRARY_PATH"
-export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDNN_PATH/lib64 -L$CUDNN_PATH/lib -L$CUDA_INSTALL_PATH -L$CONDA_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
+echo "LDFLAGS: $LDFLAGS"
 
 ln -sfn $PROJECT_ROOT/lib/nvbit_release/core/libnvbit.a $PROJECT_ROOT/backend/ncu-nvbit/libnvbit.a
 echo "PATH: $PATH"
@@ -84,5 +96,4 @@ export GPGPU_SIM=$PROJECT_ROOT/backend/accel-sim/gpu-simulator/gpgpu-sim
 echo "Run source $GPGPU_SIM/setup_environment for GPGPU-Sim"
 echo "Run source $PROJECT_ROOT/backend/accel-sim/gpu-simulator/setup_environment.sh for Accel-Sim"
 
-export PYTHONPATH=$CONDA_PREFIX/nsight-compute/2022.3.0/extras/python:$PYTHONPATH
 export PYTHONUNBUFFERED=1

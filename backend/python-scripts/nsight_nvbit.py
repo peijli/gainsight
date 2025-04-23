@@ -223,7 +223,7 @@ class NsightNVBitRunner:
                            '/usr/local/cuda'), 'bin', 'ncu')
         if not os.path.isfile(ncu):
             raise FileNotFoundError(
-                "Error: Nsight Compute CLI not found at {ncu}")
+                f"Error: Nsight Compute CLI not found at {ncu}")
         ncu_output_file = os.path.join(
             self.log_file_path, f"{self.log_file_name}.ncu-rep")
         ncu_log_file = os.path.join(
