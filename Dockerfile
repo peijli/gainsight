@@ -89,8 +89,8 @@ RUN echo "conda activate gainsight" >> /root/.bashrc
 # RUN python3 -c "import cudnn"
 
 # Build GPGPU-Sim workloads
-WORKDIR /gainsight/workloads/accel-sim-benchmarks
-RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
+# WORKDIR /gainsight/workloads/accel-sim-benchmarks
+# RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
 # Download data manually to reduce size of Docker images
 # RUN make data -C ./src
 # RUN rm -rf all.gpgpu-sim-app-data.tgz
