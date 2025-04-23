@@ -36,3 +36,6 @@ get-pip.py
 workloads/hugging-face/output.png
 output.png
 all_logs.tar.gz
+
+notebook/cuda_samples/
+scripts/tmp/
