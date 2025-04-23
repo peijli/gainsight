@@ -9,3 +9,5 @@ mlperf
 mlperf-inference
 mlperf-tiny
 gpu-app-collection
+accel-sim-benchmarks
+pytorch-examples
