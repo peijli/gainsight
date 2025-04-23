@@ -513,7 +513,9 @@ class PrincipalKernelSelector:
 if __name__ == "__main__":
     # Main entry point for running the Principal Kernel Selector
     # For testing purposes only, you should import this class in your own script
+    project_root = os.environ.get("PROJECT_ROOT", 
+                                  os.path.join(os.path.dirname(__file__), "..", ".."))
     PrincipalKernelSelector(
-        ncu_input_file="/home/peli/mem_profiler/logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep",
+        ncu_input_file=os.path.join(project_root, "logs/word_language_model/python3_2025-01-28_19-59-57.ncu-rep"),
         output_dir=os.path.dirname(os.path.realpath(__file__))
     ).run_pks()

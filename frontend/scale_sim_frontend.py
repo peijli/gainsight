@@ -3,8 +3,10 @@ import os
 import json
 import numpy as np
 
-scale_sim_log_dir = "/home/peli/mem_profiler/scalesim_logs"
-scale_sim_output_dir = "/home/peli/mem_profiler/scalesim_logs/scale-sim-processed"
+project_root = os.environ.get("PROJECT_ROOT", os.path.join(
+    os.path.dirname(__file__), ".."))
+scale_sim_log_dir = os.path.join(project_root, "scalesim_logs")
+scale_sim_output_dir = os.path.join(project_root, "scalesim_logs", "scale-sim-processed")
 area_efficiency = 0.6
 subdivisions = ["ifmap", "ofmap", "filter"]
 

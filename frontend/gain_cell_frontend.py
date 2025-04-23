@@ -595,7 +595,7 @@ if __name__ == "__main__":
     # default path for profile_results_path
     if args.profile_results_path is None:
         args.profile_results_path = os.path.join(
-            project_root, "/home/peli/mem_profiler/logs/llama-3-8b/llama-3-8b_2025-03-27_07-37-20.sim.csv")
+            project_root, "logs/llama-3-8b/llama-3-8b_2025-03-27_07-37-20.sim.csv")
 
     # Get the output path
     if args.output_path is None:

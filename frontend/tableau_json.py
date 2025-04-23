@@ -69,9 +69,10 @@ if __name__ == "__main__":
     # Look for all json files in the directory this script is in
     directory = os.path.dirname(__file__)
     # json_files = [f for f in os.listdir(directory) if f.endswith('.json')]
+    project_root = os.environ.get("PROJECT_ROOT", os.path.join(directory, ".."))
     
     # Define the base directory
-    input_file_prefix = "/home/peli/mem_profiler/logs"
+    input_file_prefix = os.path.join(project_root, "logs")
 
     # Create the python list of json files (changing .sim.csv to .json)
     json_files = [
