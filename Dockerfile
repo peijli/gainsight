@@ -122,7 +122,7 @@ RUN make -j$(nproc)
 
 FROM base AS latest
 WORKDIR /gainsight
-RUN echo "holy shit"
+RUN echo "pip shit"
 # pull from git repo
 RUN --mount=type=ssh git fetch --all
 RUN --mount=type=ssh git reset --hard origin/master

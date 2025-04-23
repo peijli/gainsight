@@ -405,7 +405,7 @@ class PrincipalKernelSelector:
             # iterate over all files in the output directory
             for filename in os.listdir(self.output_dir):
                 # check if the file is a trace file and not in the centroid list
-                if filename.startswith("kernel-") and filename.endswith(".traceg"):
+                if filename.startswith("kernel-") and (filename.endswith(".traceg") or filename.endswith(".traceg.xz")):
                     kernel_id = int(filename.split("-")[1].split(".")[0])
                     if kernel_id not in centroid_ids:
                         os.remove(os.path.join(self.output_dir, filename))

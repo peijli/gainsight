@@ -296,6 +296,7 @@ class AccelSimRunner:
         env['KERNELSLIST'] = self.kernelslist_g
         env['USER_DEFINED_FOLDERS'] = '1'
         env['TRACES_FOLDER'] = trace_path
+        env['TOOL_COMPRESS'] = '0'
         # Only trace the first 1000 kernels
         env['DYNAMIC_KERNEL_LIMIT_START'] = '0'
         env['DYNAMIC_KERNEL_LIMIT_END'] = '1000'
@@ -329,7 +330,7 @@ class AccelSimRunner:
 
         # Delete the .trace files to save space
         for trace_file in os.listdir(trace_path):
-            if trace_file.endswith('.trace'):
+            if trace_file.endswith('.trace') or trace_file.endswith('.trace.xz'):
                 os.remove(os.path.join(trace_path, trace_file))
         print(
             f"Traces from {self.program} consisting of {len(os.listdir(trace_path)) - 3} kernel(s) have been saved to {trace_path}")
