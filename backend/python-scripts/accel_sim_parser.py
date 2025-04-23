@@ -30,7 +30,7 @@ import argparse
 
 import numpy as np
 import pandas as pd
-from dask import dataframe as dd
+# from dask import dataframe as dd
 
 
 # Cache policy enums
@@ -72,7 +72,7 @@ class LifetimeType(object):
         self.address = address
         self.start = start
         self.end = end
-        
+
     def __dict__(self):
         """
         Return a dictionary representation of the lifetime entry.
@@ -128,7 +128,6 @@ def find_and_append(kernels: list, current_index: int, key: str, line: str, dtyp
             kernels[current_index][key] = None
         finally:
             return
-            
 
 
 def convert_size(size_str: str) -> int:
@@ -147,7 +146,7 @@ def convert_size(size_str: str) -> int:
     Raises:
         ValueError: If the string format or suffix is invalid.
     """
-    size_str = size_str.upper() # Ensure case-insensitivity
+    size_str = size_str.upper()  # Ensure case-insensitivity
     if "GB" in size_str:
         return int(size_str.split("GB")[0]) * 1024 * 1024 * 1024
     elif "MB" in size_str:
@@ -410,6 +409,7 @@ class SimulationParser:
         l2_write_policy (WritePolicy): L2 write policy enum.
         l2_write_allocation (WriteAllocation): L2 write allocation enum.
     """
+
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str, kernel_name: str = None, config_file_path: str = None):
         """
         Initialize the SimulationParser for a specific kernel.
@@ -495,7 +495,7 @@ class SimulationParser:
         Extract the simulation cycle number from a log line.
 
         Args:
-            line (str): A log line containing 'Cycle <num>:'.
+            line (str): A log line containing 'Cycle <num>'.
 
         Returns:
             int: The extracted cycle number.
@@ -672,16 +672,17 @@ class SimulationParser:
                   `l1_lifetimes_incomplete` and `l2_lifetimes_incomplete` are lists
                   of `LifetimeType` objects whose `end` cycle is still None.
         """
-        
+
         print(len(self.l1_lifetimes), len(self.l2_lifetimes))
-        
+
         line_count = 0
         for line in self.log_lines:
             if line_count % 10000 == 0:
-                print(f"\tProcessing line {line_count} of {len(self.log_lines)}")
+                print(
+                    f"\tProcessing line {line_count} of {len(self.log_lines)}")
             self.process_line(line)
             line_count += 1
-           
+
         # Finalize L1 lifetime entries
         valid_l1 = []
         self.l1_zero_count = 0
@@ -754,7 +755,7 @@ class SimulationParser:
         )
         print(
             f"Exporting {len(l1_lifetimes_export)} L1 lifetimes and {len(l2_lifetimes_export)} L2 lifetimes.")
-        
+
         return [
             l1_lifetimes_export,
             l2_lifetimes_export,
@@ -974,7 +975,8 @@ class SimulationParser:
         self.l1_lifetimes = l1_lifetimes
         self.l2_lifetimes = l2_lifetimes
         # print length of the lifetimes
-        print(f"Importing {len(self.l1_lifetimes)} L1 lifetimes and {len(self.l2_lifetimes)} L2 lifetimes.")
+        print(
+            f"Importing {len(self.l1_lifetimes)} L1 lifetimes and {len(self.l2_lifetimes)} L2 lifetimes.")
         # Rebuild the current lifetime index dictionaries
         # Find the last index for each address
         self.l1_current_lifetime_index = {}
@@ -1025,7 +1027,6 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
     l2_fine_grain_df = pd.DataFrame()
 
     cache_state = None
-    
     print(config_file_path)
 
     for kernel in groups:
@@ -1056,24 +1057,19 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
 
     # coarse_grain_df.to_csv(coarse_csv, index=False)
     # before turning into a Dask dataframe, cast any StringDtype columns to object
-    string_cols = [
-        c for c, dt in coarse_grain_df.dtypes.items()
-        if pd.api.types.is_string_dtype(dt)
-    ]
-    if string_cols:
-        coarse_grain_df[string_cols] = \
-            coarse_grain_df[string_cols].astype(object)
-    coarse_dd = dd.from_pandas(coarse_grain_df, npartitions=32)
-    coarse_dd.to_csv(coarse_csv, index=False, single_file=True)
+    # coarse_dd = dd.from_pandas(coarse_grain_df, npartitions=32)
+    # coarse_dd.to_csv(coarse_csv, index=False, single_file=True)
+    coarse_grain_df.to_csv(coarse_csv, index=False)
     print(f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
     l1_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l1.csv")
     l2_csv = os.path.join(log_file_path, f"{log_file_base}.sim_l2.csv")
-    l1_dd = dd.from_pandas(l1_fine_grain_df, npartitions=32)
-    l2_dd = dd.from_pandas(l2_fine_grain_df, npartitions=32)
-    l1_dd.to_csv(l1_csv, index=False, single_file=True)
-    l2_dd.to_csv(l2_csv, index=False, single_file=True)
-    # l1_fine_grain_df.to_csv(l1_csv, index=False, float_format='%.2f')
-    # l2_fine_grain_df.to_csv(l2_csv, index=False, float_format='%.2f')
+
+    # l1_dd = dd.from_pandas(l1_fine_grain_df, npartitions=32)
+    # l2_dd = dd.from_pandas(l2_fine_grain_df, npartitions=32)
+    # l1_dd.to_csv(l1_csv, index=False, single_file=True)
+    # l2_dd.to_csv(l2_csv, index=False, single_file=True)
+    l1_fine_grain_df.to_csv(l1_csv, index=False)
+    l2_fine_grain_df.to_csv(l2_csv, index=False)
     print(f"Fine-grained CSV files for all kernels saved to: {log_file_path}")
     print("All kernels processed successfully.")
 

@@ -296,7 +296,7 @@ class AccelSimRunner:
         env['KERNELSLIST'] = self.kernelslist_g
         env['USER_DEFINED_FOLDERS'] = '1'
         env['TRACES_FOLDER'] = trace_path
-        env['TOOL_COMPRESS'] = '0'
+        env['TRACE_FILE_COMPRESS'] = '0'
         # Only trace the first 1000 kernels
         env['DYNAMIC_KERNEL_LIMIT_START'] = '0'
         env['DYNAMIC_KERNEL_LIMIT_END'] = '1000'

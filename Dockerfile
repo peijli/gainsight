@@ -120,6 +120,10 @@ RUN source setup_environment.sh && make -j$(nproc)
 WORKDIR /gainsight/backend/ncu-nvbit
 RUN make -j$(nproc)
 
+# Make Polybench binaries
+WORKDIR /gainsight/workloads/polybenchGpu/CUDA
+RUN bash compileCodes.sh
+
 FROM base AS latest
 WORKDIR /gainsight
 RUN echo "pip shit"
@@ -127,8 +131,5 @@ RUN echo "pip shit"
 RUN --mount=type=ssh git fetch --all
 RUN --mount=type=ssh git reset --hard origin/master
 RUN --mount=type=ssh git submodule update --init --recursive
-# Make Polybench binaries
-WORKDIR /gainsight/workloads/polybenchGpu/CUDA
-RUN bash compileCodes.sh
 
 # TODO: run pipe cleaner

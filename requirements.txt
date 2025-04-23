@@ -21,10 +21,10 @@ optimum
 transformers
 tensorflow
 
-dask==2025.3.0
+# dask==2025.3.0
 absl-py
 tqdm
 configparser
 cython
 setuptools
-pyarrow==17.0.0
+# pyarrow==17.0.0
