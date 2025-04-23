@@ -120,4 +120,8 @@ RUN source setup_environment.sh && make -j$(nproc)
 WORKDIR /gainsight/backend/ncu-nvbit
 RUN make -j$(nproc)
 
+# TODO: build SCALE-Sim
+
 WORKDIR /gainsight
+
+# TODO: run pipe cleaner

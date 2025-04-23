@@ -20,3 +20,10 @@ tqdm
 optimum
 tranformers
 tensorflow
+
+dask
+absl-py
+tqdm
+configparser
+cython
+setuptools
