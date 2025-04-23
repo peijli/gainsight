@@ -35,13 +35,7 @@ docker-build:
 
   # Commands to run before the main script
   before_script:
-    # The dind service needs a moment to start up
     - sleep 20
-    # Login to the GitLab Container Registry using predefined CI/CD variables
-    # $CI_REGISTRY_USER: A temporary user automatically created for the job ('gitlab-ci-token')
-    # $CI_REGISTRY_PASSWORD: A temporary password (the $CI_JOB_TOKEN) automatically created
-    # $CI_REGISTRY: The address of your GitLab instance's registry
-    - echo "Logging in to GitLab Container Registry: $CI_REGISTRY"
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
 
   # The main script commands that build and push the image
