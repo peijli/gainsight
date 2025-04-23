@@ -18,8 +18,12 @@
 ########################################################################
 
 # Get the current directory
-set -x PROJECT_ROOT (pwd)
-echo "PROJECT_ROOT: $PROJECT_ROOT"
+# if PROJECT_ROOT is not already defined, define it
+if test -z "$PROJECT_ROOT"
+    set -x PROJECT_ROOT (pwd)
+else
+    echo "PROJECT_ROOT is already defined: $PROJECT_ROOT"
+end
 
 # If gainsight is not found, activate lt-prof
 if conda activate gainsight

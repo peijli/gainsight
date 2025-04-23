@@ -18,7 +18,10 @@
 ########################################################################
 
 # Get the current directory
-export PROJECT_ROOT=$(pwd)
+# define PROJECT_ROOT if it is not already defined
+if [ -z "$PROJECT_ROOT" ]; then
+    PROJECT_ROOT=$(pwd)
+fi
 echo "PROJECT_ROOT: $PROJECT_ROOT"
 
 # Load conda, assuming it is already installed

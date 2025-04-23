@@ -1,0 +1,13 @@
+*.ppm
+*.pdf
+ncu_out/
+objs/
+txt_out*/
+*.sh
+*.csv
+*.png
+gpgpu_inst_stats.txt
+ptx_stat.txt
+*.log
+# since I'm not releasing solutions for this assignment
+src/

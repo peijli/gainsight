@@ -14,7 +14,7 @@
 # Build using the following command:
 # DOCKER_BUILDKIT=1 docker build --target base -t tambe-lab/gainsight:base --ssh default=~/.ssh/id_ed25519 .
 # Run using the following command:
-# docker run --gpus all -it --rm gainsight:base
+# docker run --gpus all -it --rm tambe-lab/gainsight:base
 # The built docker image has a size of 32.7GB over 617.7 seconds
 
 # Pull base image and set shell
@@ -120,8 +120,11 @@ RUN source setup_environment.sh && make -j$(nproc)
 WORKDIR /gainsight/backend/ncu-nvbit
 RUN make -j$(nproc)
 
-# TODO: build SCALE-Sim
-
+FROM base AS latest
 WORKDIR /gainsight
+# pull from git repo
+RUN --mount=type=ssh git fetch --all
+RUN --mount=type=ssh git reset --hard origin/master
+RUN --mount=type=ssh git submodule update --init --recursive
 
 # TODO: run pipe cleaner
