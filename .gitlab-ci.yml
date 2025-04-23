@@ -16,7 +16,7 @@ docker-build:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
     # Optionally, set up SSH key for Kaniko if you need to clone private repos in Dockerfile
-    # - echo "$SSH_PRIVATE_KEY" > /kaniko/ssh_key && chmod 600 /kaniko/ssh_key
+    - echo "$SSH_PRIVATE_KEY" > /kaniko/ssh_key && chmod 600 /kaniko/ssh_key
   script:
     - >
       /kaniko/executor
