@@ -18,7 +18,7 @@ six
 spacy
 tqdm
 optimum
-tranformers
+transformers
 tensorflow
 
 dask
