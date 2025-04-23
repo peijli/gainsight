@@ -126,5 +126,6 @@ WORKDIR /gainsight
 RUN --mount=type=ssh git fetch --all
 RUN --mount=type=ssh git reset --hard origin/master
 RUN --mount=type=ssh git submodule update --init --recursive
+RUN pip3 install pyarrow
 
 # TODO: run pipe cleaner

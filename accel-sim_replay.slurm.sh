@@ -14,6 +14,12 @@ if [ -z "$args" ]; then
   echo "No arguments provided. Exiting."
   exit 1
 fi
-conda activate lt-prof
+
+if conda activate gainsight; then
+    echo "Activated gainsight environment"
+else
+    echo "gainsight environment not found, activating lt-prof environment"
+    conda activate lt-prof
+fi
 echo "Running accel_sim.py with arguments: $args"
 source $PROJECT_ROOT/setup.sh && python3 -u $PROJECT_ROOT/backend/python-scripts/accel_sim.py --replay-only --sample $args

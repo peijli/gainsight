@@ -27,3 +27,4 @@ tqdm
 configparser
 cython
 setuptools
+pyarrow
