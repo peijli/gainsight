@@ -122,7 +122,7 @@ RUN make -j$(nproc)
 
 FROM base AS latest
 WORKDIR /gainsight
-RUN echo "conda activate"
+RUN echo "holy shit"
 # pull from git repo
 RUN --mount=type=ssh git fetch --all
 RUN --mount=type=ssh git reset --hard origin/master

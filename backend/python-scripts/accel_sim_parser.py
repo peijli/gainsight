@@ -1053,7 +1053,16 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
 
     coarse_grain_df = pd.DataFrame(coarse_grain_stats)
     coarse_csv = os.path.join(log_file_path, f"{log_file_base}.sim.csv")
+
     # coarse_grain_df.to_csv(coarse_csv, index=False)
+    # before turning into a Dask dataframe, cast any StringDtype columns to object
+    string_cols = [
+        c for c, dt in coarse_grain_df.dtypes.items()
+        if pd.api.types.is_string_dtype(dt)
+    ]
+    if string_cols:
+        coarse_grain_df[string_cols] = \
+            coarse_grain_df[string_cols].astype(object)
     coarse_dd = dd.from_pandas(coarse_grain_df, npartitions=32)
     coarse_dd.to_csv(coarse_csv, index=False, single_file=True)
     print(f"Coarse-grained CSV file for all kernels saved to: {log_file_path}")
