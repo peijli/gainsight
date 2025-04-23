@@ -1,0 +1,80 @@
+# Define the stages for the pipeline. We only need one stage here.
+stages:
+  - build_and_push
+
+# Define the job for building and pushing the Docker image
+docker-build:
+  # Specify the stage this job belongs to
+  stage: build_and_push
+
+  # Use an official Docker image which has Docker installed.
+  # Choose a specific version for consistency (e.g., 27.3.1) or use 'latest'.
+  image: docker:27.3.1
+
+  # Specify the Docker-in-Docker (dind) service.
+  # This allows running Docker commands inside the job's container.
+  # Use a matching version for the service.
+  services:
+    - docker:27.3.1-dind
+
+  # Define variables available within the job
+  variables:
+    # Define the image name using GitLab predefined variables
+    # $CI_REGISTRY: Address of the GitLab Container Registry (e.g., registry.gitlab.com)
+    # $CI_PROJECT_PATH: Full path of the project (e.g., your-group/your-project)
+    IMAGE_NAME_WITH_REGISTRY: $CI_REGISTRY/$CI_PROJECT_PATH
+    # Use the commit SHA for a unique tag for every commit
+    IMAGE_TAG_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
+    # Define the 'latest' tag name (often used for the default branch)
+    IMAGE_TAG_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
+    # Recommended settings for Docker-in-Docker (dind)
+    # Use the non-TLS port for simplicity, adjust if TLS is required/configured
+    DOCKER_HOST: tcp://docker:2375
+    # Disable TLS verification for the simpler setup
+    DOCKER_TLS_CERTDIR: ""
+
+  # Commands to run before the main script
+  before_script:
+    # The dind service needs a moment to start up
+    - sleep 20
+    # Login to the GitLab Container Registry using predefined CI/CD variables
+    # $CI_REGISTRY_USER: A temporary user automatically created for the job ('gitlab-ci-token')
+    # $CI_REGISTRY_PASSWORD: A temporary password (the $CI_JOB_TOKEN) automatically created
+    # $CI_REGISTRY: The address of your GitLab instance's registry
+    - echo "Logging in to GitLab Container Registry: $CI_REGISTRY"
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+
+  # The main script commands that build and push the image
+  script:
+    # Build the Docker image using the Dockerfile in the current directory (.)
+    # Tag the image with the unique commit SHA
+    - echo "Building base target image $IMAGE_TAG_COMMIT ..."
+    - DOCKER_BUILDKIT=1 docker build --target base -t "$IMAGE_TAG_COMMIT" --ssh default=$SSH_PRIVATE_KEY .
+
+    # Push the commit-tagged image to the registry
+    - echo "Pushing image $IMAGE_TAG_COMMIT ..."
+    - docker push "$IMAGE_TAG_COMMIT"
+
+    # Check if the current commit is on the default branch (e.g., 'main' or 'master')
+    # $CI_COMMIT_BRANCH: The branch name of the current commit
+    # $CI_DEFAULT_BRANCH: The default branch name configured for your project
+    - echo "Checking if branch '$CI_COMMIT_BRANCH' is the default branch '$CI_DEFAULT_BRANCH'"
+    - | # Use YAML multi-line indicator for better readability
+      if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
+        echo "This is the default branch. Tagging image as 'latest'."
+        # Tag the commit-specific image also as 'latest'
+        docker tag "$IMAGE_TAG_COMMIT" "$IMAGE_TAG_LATEST"
+        # Push the 'latest' tag
+        echo "Pushing image $IMAGE_TAG_LATEST ..."
+        docker push "$IMAGE_TAG_LATEST"
+      else
+        echo "Not on the default branch. Skipping 'latest' tag."
+      fi
+
+  # Control when this job runs
+  rules:
+    # Run this job only when changes are pushed to a branch (not tags)
+    # AND if a Dockerfile exists in the root of the repository.
+    - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      exists:
+        - Dockerfile # Ensure a Dockerfile is present before trying to build
