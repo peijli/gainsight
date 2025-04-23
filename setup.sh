@@ -44,8 +44,6 @@ export SYSTEM_PATH=$PATH
 echo "SYSTEM_PATH: $SYSTEM_PATH"
 export SYSTEM_LD_LIBRARY_PATH=$LD_LIBRARY_PATH
 echo "SYSTEM_LD_LIBRARY_PATH: $SYSTEM_LD_LIBRARY_PATH"
-# Remove system CUDA installation
-export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v "cuda" | tr '\n' ':')
 
 # Get the current Python version, should be 3.12
 PYTHON_VERSION=$(python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
@@ -55,6 +53,8 @@ echo "PYTHON_VERSION: $PYTHON_VERSION"
 # Use which nvcc command to get path to CUDA toolkit
 export CUDA_INSTALL_PATH=$(dirname $(dirname $(which nvcc)))
 echo "CUDA_INSTALL_PATH: $CUDA_INSTALL_PATH"
+# Remove system CUDA installation
+export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v "cuda" | tr '\n' ':')
 export PATH=$CUDA_INSTALL_PATH/bin:$PATH
 # Since ld is dumb as rocks and couldn't tell the difference between lib64 and lib
 ln -sfn $CONDA_PREFIX/lib $CONDA_PREFIX/lib64
