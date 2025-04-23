@@ -22,7 +22,19 @@ export PROJECT_ROOT=$(pwd)
 echo "PROJECT_ROOT: $PROJECT_ROOT"
 
 # Load conda, assuming it is already installed
-conda activate lt-prof
+# Try to activate environment named gainsight first
+# If gainsight is not found, activate lt-prof
+if conda activate gainsight; then
+    echo "Activated gainsight environment"
+else
+    echo "gainsight environment not found, activating lt-prof environment"
+    conda activate lt-prof
+fi
+# Check if conda is activated
+if [ -z "$CONDA_PREFIX" ]; then
+    echo "Conda environment is not activated. Please activate a conda environment."
+    exit 1
+fi
 
 # Backup system path
 export SYSTEM_PATH=$PATH
