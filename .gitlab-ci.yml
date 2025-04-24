@@ -11,7 +11,7 @@ stages:
     entrypoint: [""]
   variables:
     # Set the destination image name and tag
-    IMAGE_TAG_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
+    IMAGE_TAG_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHORT_SHA
     IMAGE_TAG_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
     # Kaniko needs a Docker config for registry auth
     DOCKER_CONFIG: /kaniko/.docker/
@@ -37,7 +37,7 @@ build-base:
   stage: build_base
   variables:
     TARGET: base
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHA
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHORT_SHA
   script:
     - >
       /kaniko/executor
@@ -57,7 +57,7 @@ build-prereqs:
   needs: ["build-base"]
   variables:
     TARGET: prereqs
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHA
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHORT_SHA
   script:
     - >
       /kaniko/executor
@@ -77,7 +77,7 @@ build-python-env:
   needs: ["build-prereqs"]
   variables:
     TARGET: python_env
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHA
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHORT_SHA
   script:
     - >
       /kaniko/executor
@@ -97,7 +97,7 @@ build-final:
   needs: ["build-python-env"]
   variables:
     TARGET: final
-    DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
+    DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHORT_SHA
     DEST_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
   script:
     - >
