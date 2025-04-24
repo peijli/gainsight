@@ -23,8 +23,7 @@
       exists:
         - Dockerfile
   cache:
-    paths:
-      - /kaniko/.cache
+    paths: []
 
 build-final:
   <<: *docker-build
@@ -42,5 +41,5 @@ build-final:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=true
+      --cache=false
       --cache-repo=${CACHE_REPO}
