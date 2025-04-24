@@ -19,7 +19,8 @@ stages:
     GIT_SUBMODULE_STRATEGY: recursive
     GIT_SUBMODULE_FORCE_HTTPS: "true"
     GIT_SUBMODULE_DEPTH: 1
-    CACHE_REPO: $CI_REGISTRY/$CI_PROJECT_PATH/cache
+    # ensure CACHE_REPO is always set
+    CACHE_REPO: "${CI_REGISTRY}/${CI_PROJECT_PATH}/cache"
   before_script:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
@@ -48,7 +49,8 @@ build-base:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=true --cache-repo $CACHE_REPO
+      --cache=true
+      --cache-repo=${CACHE_REPO}
 
 build-prereqs:
   <<: *docker-build
@@ -69,7 +71,8 @@ build-prereqs:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=true --cache-repo $CACHE_REPO
+      --cache=true
+      --cache-repo=${CACHE_REPO}
 
 build-python-env:
   <<: *docker-build
@@ -90,7 +93,8 @@ build-python-env:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=true --cache-repo $CACHE_REPO
+      --cache=true
+      --cache-repo=${CACHE_REPO}
 
 build-final:
   <<: *docker-build
@@ -112,7 +116,8 @@ build-final:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=true --cache-repo $CACHE_REPO
+      --cache=true
+      --cache-repo=${CACHE_REPO}
     - |
       if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
         /kaniko/executor
@@ -124,5 +129,6 @@ build-final:
         --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
         --build-arg CI_BUILD="true"
         --skip-unused-stages
-        --cache=true --cache-repo $CACHE_REPO
+        --cache=true
+        --cache-repo=${CACHE_REPO}
       fi
