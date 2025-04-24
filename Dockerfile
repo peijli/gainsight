@@ -25,6 +25,11 @@ SHELL ["/bin/bash", "-c"]
 ARG SSH_PRIVATE_KEY
 ARG CI_BUILD="false"
 
+RUN if [ "$CI_BUILD" = "true" ]; then \
+    echo "CI build detected. Copying repositories."; \
+    cp -r . /gainsight; \
+    fi
+
 # Install essential packages and update repositories
 RUN apt-get update && apt-get -y upgrade
 # Pacific Time used as default timezone, change as needed
@@ -53,10 +58,7 @@ WORKDIR /
 RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && ssh-keyscan gitlab.com >> ~/.ssh/known_hosts && ssh-keyscan code.stanford.edu >> ~/.ssh/known_hosts
 
 # Copy repository if CI_BUILD is true, otherwise clone it
-RUN --mount=type=ssh if [ "$CI_BUILD" = "true" ]; then \
-    echo "CI build detected. Using repository from build context."; \
-    copy . /gainsight/; \
-    else \
+RUN --mount=type=ssh if [ "$CI_BUILD" = "false" ]; then \
     echo "Manual build detected. Cloning repository."; \
     git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
     fi
