@@ -94,7 +94,7 @@ build-python-env:
 build-final:
   <<: *docker-build
   stage: build_final
-  needs: ["build-python-env"]
+  # needs: ["build-python-env"]
   variables:
     TARGET: final
     DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHORT_SHA
