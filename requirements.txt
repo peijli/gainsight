@@ -1,14 +1,16 @@
+# Install Pytorch with pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+
+scipy==1.11.2
+numpy==1.26.4
+pandas==2.1.4
+
 pyyaml
-pandas
 plotly
 kaleido
 psutil
 scikit-learn
-scipy==1.11.2
-numpy==1.26.4
 matplotlib
 seaborn
-pandas==2.1.4
 gym
 lmdb
 portalocker
@@ -19,7 +21,6 @@ spacy
 tqdm
 optimum
 transformers
-tensorflow
 
 # dask==2025.3.0
 absl-py

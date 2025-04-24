@@ -98,8 +98,9 @@ FROM prereqs AS python_env
 WORKDIR /gainsight
 RUN echo "conda activate gainsight" >> /root/.bashrc
 SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
-RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 && pip3 install -I -r requirements.txt
-# RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
+RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 
+SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
+RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
 
 # Install SCALE-Sim
 WORKDIR /gainsight/backend/scalesim/scale-sim-v2
