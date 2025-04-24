@@ -1,3 +1,9 @@
+stages:
+  - build_base
+  - build_prereqs
+  - build_python_env
+  - build_final
+
 # common Kaniko settings
 .docker-build-template: &docker-build
   image:
@@ -12,7 +18,7 @@
     # Required for git operations
     GIT_SUBMODULE_STRATEGY: recursive
     GIT_SUBMODULE_FORCE_HTTPS: "true"
-    GIT_SUBMODULE_DEPTH: 0
+    GIT_SUBMODULE_DEPTH: 1
     # ensure CACHE_REPO is always set
     CACHE_REPO: "${CI_REGISTRY}/${CI_PROJECT_PATH}/cache"
   before_script:
@@ -23,12 +29,74 @@
       exists:
         - Dockerfile
   cache:
-    paths: []
+    paths:
+      - /kaniko/.cache
+
+build-base:
+  <<: *docker-build
+  stage: build_base
+  variables:
+    TARGET: base
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHORT_SHA
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true
+      --cache-repo=${CACHE_REPO}
+
+build-prereqs:
+  <<: *docker-build
+  stage: build_prereqs
+  needs: ["build-base"]
+  variables:
+    TARGET: prereqs
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHORT_SHA
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true
+      --cache-repo=${CACHE_REPO}
+
+build-python-env:
+  <<: *docker-build
+  stage: build_python_env
+  needs: ["build-prereqs"]
+  variables:
+    TARGET: python_env
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHORT_SHA
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true
+      --cache-repo=${CACHE_REPO}
 
 build-final:
   <<: *docker-build
+  stage: build_final
+  needs: ["build-python-env"]
   variables:
-    TARGET: base
+    TARGET: final
     DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHORT_SHA
     DEST_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
   script:
@@ -41,5 +109,5 @@ build-final:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-      --cache=false
+      --cache=true
       --cache-repo=${CACHE_REPO}
