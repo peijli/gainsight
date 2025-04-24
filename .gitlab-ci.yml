@@ -4,111 +4,125 @@ stages:
   - build_python_env
   - build_final
 
-variables:
-  # Set the destination image name and tag base
-  IMAGE_BASE: $CI_REGISTRY/$CI_PROJECT_PATH
-  # Kaniko needs a Docker config for registry auth
-  DOCKER_CONFIG: /kaniko/.docker/
-  # Required for git operations
-  GIT_SUBMODULE_STRATEGY: recursive
-  GIT_SUBMODULE_FORCE_HTTPS: "true"
-  GIT_SUBMODULE_DEPTH: 1
-
-.docker-build-template: &docker-build-template
+# common Kaniko settings
+.docker-build-template: &docker-build
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
   variables:
-    # Define intermediate image tags
-    IMAGE_TAG_BASE: $IMAGE_BASE:base-$CI_COMMIT_SHA
-    IMAGE_TAG_PREREQS: $IMAGE_BASE:prereqs-$CI_COMMIT_SHA
-    IMAGE_TAG_PYTHON_ENV: $IMAGE_BASE:python_env-$CI_COMMIT_SHA
-    IMAGE_TAG_COMMIT: $IMAGE_BASE:$CI_COMMIT_SHA
-    IMAGE_TAG_LATEST: $IMAGE_BASE:latest
-    CACHE_REPO: $IMAGE_BASE/cache # Kaniko cache repository
+    # Set the destination image name and tag
+    IMAGE_TAG_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
+    IMAGE_TAG_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
+    # Kaniko needs a Docker config for registry auth
+    DOCKER_CONFIG: /kaniko/.docker/
+    # Required for git operations
+    GIT_SUBMODULE_STRATEGY: recursive
+    GIT_SUBMODULE_FORCE_HTTPS: "true"
+    GIT_SUBMODULE_DEPTH: 1
+    CACHE_REPO: $CI_REGISTRY/$CI_PROJECT_PATH/cache
   before_script:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-  script:
-    - echo "Building target $TARGET..."
-    - >
-      /kaniko/executor
-      --context $CI_PROJECT_DIR
-      --dockerfile $CI_PROJECT_DIR/Dockerfile
-      --target $TARGET
-      $CACHE_FROM_ARG
-      --destination $DESTINATION
-      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
-      --build-arg CI_BUILD="true"
-      --skip-unused-stages
   rules:
     - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
       exists:
         - Dockerfile
-  # GitLab CI cache for Kaniko's internal filesystem cache (optional but can speed up repeated runs on same runner)
   cache:
     paths:
       - /kaniko/.cache
 
 build-base:
-  <<: *docker-build-template
+  <<: *docker-build
   stage: build_base
   variables:
     TARGET: base
-    DESTINATION: $IMAGE_TAG_BASE
-    CACHE_FROM_ARG: "" # No cache for the first stage
-
-build-prereqs:
-  <<: *docker-build-template
-  stage: build_prereqs
-  variables:
-    TARGET: prereqs
-    DESTINATION: $IMAGE_TAG_PREREQS
-    CACHE_FROM_ARG: "--cache-from $IMAGE_TAG_BASE"
-  needs: ["build-base"]
-
-build-python_env:
-  <<: *docker-build-template
-  stage: build_python_env
-  variables:
-    TARGET: python_env
-    DESTINATION: $IMAGE_TAG_PYTHON_ENV
-    CACHE_FROM_ARG: "--cache-from $IMAGE_TAG_PREREQS"
-  needs: ["build-prereqs"]
-
-build-final:
-  <<: *docker-build-template
-  stage: build_final
-  variables:
-    TARGET: final # Target the final (unnamed) stage in Dockerfile
-    DESTINATION: $IMAGE_TAG_COMMIT # Push commit tag first
-    CACHE_FROM_ARG: "--cache-from $IMAGE_TAG_PYTHON_ENV"
-  needs: ["build-python_env"]
-  # Override script to push latest tag conditionally
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHA
+    CACHE_FROM: ""
   script:
-    - echo "Building target final..."
-    - > # Build and push commit-tagged image
+    - >
       /kaniko/executor
       --context $CI_PROJECT_DIR
       --dockerfile $CI_PROJECT_DIR/Dockerfile
       --target $TARGET
-      $CACHE_FROM_ARG
-      --destination $DESTINATION
+      --destination $DEST
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
-    - | # Push latest tag only for the default branch
+      --cache=true --cache-repo $CACHE_REPO
+
+build-prereqs:
+  <<: *docker-build
+  stage: build_prereqs
+  needs: ["build-base"]
+  variables:
+    TARGET: prereqs
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHA
+    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHA"
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      $CACHE_FROM
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true --cache-repo $CACHE_REPO
+
+build-python-env:
+  <<: *docker-build
+  stage: build_python_env
+  needs: ["build-prereqs"]
+  variables:
+    TARGET: python_env
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHA
+    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHA"
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      $CACHE_FROM
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true --cache-repo $CACHE_REPO
+
+build-final:
+  <<: *docker-build
+  stage: build_final
+  needs: ["build-python-env"]
+  variables:
+    TARGET: final
+    DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
+    DEST_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
+    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHA"
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      $CACHE_FROM
+      --destination $DEST_COMMIT
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true --cache-repo $CACHE_REPO
+    - |
       if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
-        echo "Pushing latest tag for default branch..."
         /kaniko/executor
         --context $CI_PROJECT_DIR
         --dockerfile $CI_PROJECT_DIR/Dockerfile
         --target $TARGET
-        $CACHE_FROM_ARG
-        --destination $IMAGE_TAG_LATEST
+        $CACHE_FROM
+        --destination $DEST_LATEST
         --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
         --build-arg CI_BUILD="true"
         --skip-unused-stages
-      else
-        echo "Not on default branch, skipping latest tag push."
+        --cache=true --cache-repo $CACHE_REPO
       fi
