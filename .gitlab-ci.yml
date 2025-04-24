@@ -38,7 +38,6 @@ build-base:
   variables:
     TARGET: base
     DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHA
-    CACHE_FROM: ""
   script:
     - >
       /kaniko/executor
@@ -59,14 +58,12 @@ build-prereqs:
   variables:
     TARGET: prereqs
     DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHA
-    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHA"
   script:
     - >
       /kaniko/executor
       --context $CI_PROJECT_DIR
       --dockerfile $CI_PROJECT_DIR/Dockerfile
       --target $TARGET
-      $CACHE_FROM
       --destination $DEST
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
@@ -81,14 +78,12 @@ build-python-env:
   variables:
     TARGET: python_env
     DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHA
-    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHA"
   script:
     - >
       /kaniko/executor
       --context $CI_PROJECT_DIR
       --dockerfile $CI_PROJECT_DIR/Dockerfile
       --target $TARGET
-      $CACHE_FROM
       --destination $DEST
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
@@ -104,14 +99,12 @@ build-final:
     TARGET: final
     DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHA
     DEST_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
-    CACHE_FROM: "--cache-from $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHA"
   script:
     - >
       /kaniko/executor
       --context $CI_PROJECT_DIR
       --dockerfile $CI_PROJECT_DIR/Dockerfile
       --target $TARGET
-      $CACHE_FROM
       --destination $DEST_COMMIT
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
@@ -124,7 +117,6 @@ build-final:
         --context $CI_PROJECT_DIR
         --dockerfile $CI_PROJECT_DIR/Dockerfile
         --target $TARGET
-        $CACHE_FROM
         --destination $DEST_LATEST
         --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
         --build-arg CI_BUILD="true"
