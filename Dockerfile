@@ -12,10 +12,9 @@
 # limitations under the License.
 
 # Build using the following command:
-# DOCKER_BUILDKIT=1 docker build --target final -t tambe-lab/gainsight:latest --ssh default=~/.ssh/id_ed25519 .
+# DOCKER_BUILDKIT=1 docker build --target final -t scr.svc.stanford.edu/tambe-lab/gainsight:latest .
 # Run using the following command:
-# docker run --gpus all -it --rm tambe-lab/gainsight:latest
-# The built docker image has a size of 32.7GB over 617.7 seconds
+# docker run --gpus all -it --rm scr.svc.stanford.edu/tambe-lab/gainsight:latest
 
 # Pull base image and set shell
 FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04 AS base

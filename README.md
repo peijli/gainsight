@@ -41,7 +41,6 @@ sh scripts/pipe_cleaner.sh
 
 After the script finishes, you can view the output in the `logs/render` directory.
 
-
 ### Source Code
 
 It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
@@ -50,3 +49,7 @@ It is essential to clone this repository with the `--recursive` flag to ensure t
 git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
 git submodule update --init --recursive
 ```
+
+### License
+
+This project is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details.
