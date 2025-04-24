@@ -40,8 +40,6 @@ variables:
       --destination $DESTINATION
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
-      --cache=true
-      --cache-repo $CACHE_REPO
       --skip-unused-stages
   rules:
     - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
@@ -98,8 +96,6 @@ build-final:
       --destination $DESTINATION
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
-      --cache=true
-      --cache-repo $CACHE_REPO
       --skip-unused-stages
     - | # Push latest tag only for the default branch
       if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
@@ -112,8 +108,6 @@ build-final:
         --destination $IMAGE_TAG_LATEST
         --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
         --build-arg CI_BUILD="true"
-        --cache=true
-        --cache-repo $CACHE_REPO
         --skip-unused-stages
       else
         echo "Not on default branch, skipping latest tag push."
