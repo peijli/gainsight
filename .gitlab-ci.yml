@@ -18,17 +18,7 @@ docker-build:
   before_script:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    # Setup SSH for Kaniko
-    - mkdir -p /root/.ssh
-    - echo "$SSH_PRIVATE_KEY" > /root/.ssh/id_ed25519 && chmod 600 /root/.ssh/id_ed25519
-    - echo "$SSH_PRIVATE_KEY" > /kaniko/ssh_key && chmod 600 /kaniko/ssh_key
-    # Install git for submodule operations
-    - apt-get update && apt-get install -y git openssh-client
-    - ssh-keyscan github.com >> /root/.ssh/known_hosts
-    - ssh-keyscan gitlab.com >> /root/.ssh/known_hosts
-    - ssh-keyscan code.stanford.edu >> /root/.ssh/known_hosts
-    # Update submodules manually after SSH and git are available
-    - git config --global core.sshCommand "ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=no"
+    # Only update submodules (must use HTTPS in .gitmodules)
     - git submodule update --init --recursive
   script:
     - >
