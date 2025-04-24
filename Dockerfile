@@ -21,6 +21,10 @@
 FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04 AS base
 SHELL ["/bin/bash", "-c"]
 
+# Define build arguments
+ARG SSH_PRIVATE_KEY
+ARG CI_BUILD="false"
+
 # Install essential packages and update repositories
 RUN apt-get update && apt-get -y upgrade
 # Pacific Time used as default timezone, change as needed
@@ -44,10 +48,19 @@ RUN ./anaconda3/bin/conda init bash
 RUN source /root/.bashrc
 RUN conda create -y -n gainsight python=3.12
 
-# Clone git repositories
+# Setup repository - either from CI context or by cloning
 WORKDIR /
 RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && ssh-keyscan gitlab.com >> ~/.ssh/known_hosts && ssh-keyscan code.stanford.edu >> ~/.ssh/known_hosts
-RUN --mount=type=ssh git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
+
+# Copy repository if CI_BUILD is true, otherwise clone it
+RUN --mount=type=ssh if [ "$CI_BUILD" = "true" ]; then \
+    echo "CI build detected. Using repository from build context."; \
+    copy . /gainsight/; \
+    else \
+    echo "Manual build detected. Cloning repository."; \
+    git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
+    fi
+
 # Set symbolic links
 RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
 RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
@@ -68,8 +81,6 @@ ENV PYTHONPATH=/opt/nvidia/nsight-compute/2025.1.0/extras/python:${PYTHONPATH}
 ENV PATH=${CUDA_INSTALL_PATH}/bin:${PATH}
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64/stubs/:$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CUDNN_PATH:/usr/lib/x86_64-linux-gnu:/usr/lib:$LD_LIBRARY_PATH
 ENV LDFLAGS="-L/usr/local/cuda/lib64/stubs/ -L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDNN_PATH -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
-#-L$CONDA_PREFIX/lib -L$CONDA_PREFIX/lib64 -L$CONDA_PREFIX 
-#$CONDA_PREFIX/lib:$CONDA_PREFIX/lib64:$CONDA_PREFIX
 ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
 ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
 ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
@@ -124,12 +135,3 @@ RUN make -j$(nproc)
 WORKDIR /gainsight/workloads/polybenchGpu/CUDA
 RUN bash compileCodes.sh
 
-FROM base AS latest
-WORKDIR /gainsight
-RUN echo "pip shit"
-# pull from git repo
-RUN --mount=type=ssh git fetch --all
-RUN --mount=type=ssh git reset --hard origin/master
-RUN --mount=type=ssh git submodule update --init --recursive
-
-# TODO: run pipe cleaner

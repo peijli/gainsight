@@ -12,11 +12,24 @@ docker-build:
     IMAGE_TAG_LATEST: $CI_REGISTRY/$CI_PROJECT_PATH:latest
     # Kaniko needs a Docker config for registry auth
     DOCKER_CONFIG: /kaniko/.docker/
+    # Required for git operations
+    GIT_SUBMODULE_STRATEGY: recursive
+    GIT_SUBMODULE_DEPTH: 1
   before_script:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    # Optionally, set up SSH key for Kaniko if you need to clone private repos in Dockerfile
+    # Setup SSH for Kaniko
+    - mkdir -p /root/.ssh
+    - echo "$SSH_PRIVATE_KEY" > /root/.ssh/id_ed25519 && chmod 600 /root/.ssh/id_ed25519
     - echo "$SSH_PRIVATE_KEY" > /kaniko/ssh_key && chmod 600 /kaniko/ssh_key
+    # Install git for submodule operations
+    - apt-get update && apt-get install -y git openssh-client
+    - ssh-keyscan github.com >> /root/.ssh/known_hosts
+    - ssh-keyscan gitlab.com >> /root/.ssh/known_hosts
+    - ssh-keyscan code.stanford.edu >> /root/.ssh/known_hosts
+    # Update submodules
+    - git config --global core.sshCommand "ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=no"
+    - git submodule update --init --recursive
   script:
     - >
       /kaniko/executor
@@ -25,6 +38,7 @@ docker-build:
       --target base
       --destination $IMAGE_TAG_COMMIT
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
       --skip-unused-stages
     - |
       if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
@@ -34,6 +48,7 @@ docker-build:
           --target base \
           --destination $IMAGE_TAG_LATEST \
           --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY" \
+          --build-arg CI_BUILD="true" \
           --skip-unused-stages
       fi
   rules:
