@@ -29,6 +29,8 @@ docker-build:
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
+      --cache=true
+      --cache-repo $CI_REGISTRY/$CI_PROJECT_PATH/cache
     - |
       if [ "$CI_COMMIT_BRANCH" == "$CI_DEFAULT_BRANCH" ]; then
         /kaniko/executor \
@@ -39,8 +41,13 @@ docker-build:
           --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY" \
           --build-arg CI_BUILD="true" \
           --skip-unused-stages
+          --cache=true \
+          --cache-repo $CI_REGISTRY/$CI_PROJECT_PATH/cache
       fi
   rules:
     - if: '$CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
       exists:
         - Dockerfile
+  cache:
+    paths:
+      - /kaniko/.cache

@@ -90,8 +90,13 @@ ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 WORKDIR /gainsight
 RUN echo "conda activate gainsight" >> /root/.bashrc
 SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
-RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
+RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 && pip3 install -I -r requirements.txt
+# RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
+
+# Install SCALE-Sim
+WORKDIR /gainsight/backend/scalesim/scale-sim-v2
+SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
+RUN python3 setup.py install
 
 # Install cuDNN
 # Don't install cuDNN 9 for now unless workloads introduce breaking changes
