@@ -49,8 +49,8 @@ RUN rm Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
 ENV PATH=/opt/anaconda3/bin:$PATH
 RUN ./anaconda3/bin/conda init bash
 # RUN source /root/.bashrc
-SHELL ["/bin/bash", "-i", "-c"]
-RUN conda create -y -n gainsight python=3.12
+SHELL ["/bin/bash", "-c"]
+RUN /opt/anaconda3/bin/conda create -y -n gainsight python=3.12
 
 # Setup repository - either from CI context or by cloning
 WORKDIR /
@@ -89,7 +89,7 @@ ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 # Install Python requirements
 WORKDIR /gainsight
 RUN echo "conda activate gainsight" >> /root/.bashrc
-SHELL ["conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
+SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
 RUN MAKEFLAGS="-j$(nproc)" pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
 RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
 
