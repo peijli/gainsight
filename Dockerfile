@@ -112,6 +112,7 @@ ENV TRACER_POST_PROCESS=${PROJECT_ROOT}/backend/accel-sim/util/tracer_nvbit/trac
 
 # Build Accel-Sim Tracer
 WORKDIR ${TRACER_PATH}
+RUN ls .
 RUN make -j$(nproc)
 
 # Build Accel-Sim
@@ -119,17 +120,18 @@ WORKDIR ${ACCELSIM_ROOT}
 RUN source setup_environment.sh && make -j$(nproc)
 
 # Build NVBit Runtime
-WORKDIR ${PROJECT_ROOT}/backend/ncu-nvbit
-RUN make -j$(nproc)
+# WORKDIR ${PROJECT_ROOT}/backend/ncu-nvbit
+# RUN make -j$(nproc)
 
 FROM accel_sim as polybench
 
 # Copy Polybench workloads
-COPY workloads/polybenchGpu ./workloads/polybenchGpu
+WORKDIR ${PROJECT_ROOT}
+COPY ./workloads/polybenchGpu ./workloads/polybenchGpu
 
 # Build Polybench binaries
 WORKDIR ${PROJECT_ROOT}/workloads/polybenchGpu/CUDA
-RUN bash compileCodes.sh
+RUN bash ./compileCodes.sh
 
 # --- Final Stage ---
 # Use the builder stage as the final image
