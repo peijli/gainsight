@@ -25,10 +25,8 @@ SHELL ["/bin/bash", "-c"]
 ARG SSH_PRIVATE_KEY
 ARG CI_BUILD="false"
 
-RUN if [ "$CI_BUILD" = "true" ]; then \
-    echo "CI build detected. Copying repositories."; \
-    cp -r . /gainsight; \
-    fi
+# COMMENT THIS OUT IF NOT USING SSH
+COPY . /gainsight
 
 # Install essential packages and update repositories
 RUN apt-get update && apt-get -y upgrade
@@ -45,7 +43,7 @@ RUN apt-get -y install git openssh-client wget build-essential g++ vim \
 # RUN apt remove --purge -y nsight-compute-2022.3.0
 RUN apt-get -y autoremove && apt-get -y autoclean
 WORKDIR /opt
-RUN wget https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
+ADD https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
 RUN bash Miniconda3-py38_23.11.0-2-Linux-x86_64.sh -b -p /opt/anaconda3
 RUN rm Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
 ENV PATH=/opt/anaconda3/bin:$PATH
