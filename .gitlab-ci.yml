@@ -12,7 +12,7 @@
     # Required for git operations
     GIT_SUBMODULE_STRATEGY: recursive
     GIT_SUBMODULE_FORCE_HTTPS: "true"
-    GIT_SUBMODULE_DEPTH: 1
+    # GIT_SUBMODULE_DEPTH: 1
     # ensure CACHE_REPO is always set
     CACHE_REPO: "${CI_REGISTRY}/${CI_PROJECT_PATH}/cache"
   before_script:
