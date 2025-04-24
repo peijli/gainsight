@@ -13,13 +13,12 @@ docker-build:
     # Kaniko needs a Docker config for registry auth
     DOCKER_CONFIG: /kaniko/.docker/
     # Required for git operations
-    GIT_SUBMODULE_STRATEGY: none
+    GIT_SUBMODULE_STRATEGY: recursive
+    GIT_SUBMODULE_FORCE_HTTPS: "true"
     GIT_SUBMODULE_DEPTH: 1
   before_script:
     - mkdir -p /kaniko/.docker
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    # Only update submodules (must use HTTPS in .gitmodules)
-    - git submodule update --init --recursive
   script:
     - >
       /kaniko/executor
