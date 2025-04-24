@@ -28,6 +28,8 @@ ARG CI_BUILD="false"
 # COMMENT THIS OUT IF NOT USING SSH
 COPY . /gainsight
 
+FROM base AS prereqs
+
 # Install essential packages and update repositories
 RUN apt-get update && apt-get -y upgrade
 # Pacific Time used as default timezone, change as needed
@@ -57,10 +59,10 @@ WORKDIR /
 RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && ssh-keyscan gitlab.com >> ~/.ssh/known_hosts && ssh-keyscan code.stanford.edu >> ~/.ssh/known_hosts
 
 # Copy repository if CI_BUILD is true, otherwise clone it
-RUN --mount=type=ssh if [ "$CI_BUILD" = "false" ]; then \
-    echo "Manual build detected. Cloning repository."; \
-    git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
-    fi
+# RUN --mount=type=ssh if [ "$CI_BUILD" = "false" ]; then \
+#     echo "Manual build detected. Cloning repository."; \
+#     git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
+#     fi
 
 # Set symbolic links
 RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
@@ -86,6 +88,8 @@ ENV ACCELSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator
 ENV GPGPUSIM_ROOT=/gainsight/backend/accel-sim/gpu-simulator/gpgpu-sim
 ENV GPUAPPS_ROOT=/gainsight/workloads/accel-sim-benchmarks
 
+FROM prereqs AS python_env
+
 # Install Python requirements
 WORKDIR /gainsight
 RUN echo "conda activate gainsight" >> /root/.bashrc
@@ -98,25 +102,7 @@ WORKDIR /gainsight/backend/scalesim/scale-sim-v2
 SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
 RUN python3 setup.py install
 
-# Install cuDNN
-# Don't install cuDNN 9 for now unless workloads introduce breaking changes
-# RUN apt-get -y install cudnn9-cuda-11
-# RUN pip3 install nvidia_cudnn_frontend
-# RUN python3 -c "import cudnn"
-
-# Build GPGPU-Sim workloads
-# WORKDIR /gainsight/workloads/accel-sim-benchmarks
-# RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
-# Download data manually to reduce size of Docker images
-# RUN make data -C ./src
-# RUN rm -rf all.gpgpu-sim-app-data.tgz
-
-# Get CUDA samples manually to reduce size of Docker images
-# WORKDIR /gainsight/workloads
-# RUN wget https://github.com/NVIDIA/cuda-samples/archive/refs/tags/v11.8.tar.gz
-# RUN tar -xzvf v11.8.tar.gz
-# WORKDIR /gainsight/workloads/cuda-samples-11.8
-# RUN make -j$(nproc)
+FROM python_env AS final
 
 # Build Accel-Sim
 # Make Accel-Sim Tracer
@@ -140,3 +126,22 @@ RUN make -j$(nproc)
 WORKDIR /gainsight/workloads/polybenchGpu/CUDA
 RUN bash compileCodes.sh
 
+# Install cuDNN
+# Don't install cuDNN 9 for now unless workloads introduce breaking changes
+# RUN apt-get -y install cudnn9-cuda-11
+# RUN pip3 install nvidia_cudnn_frontend
+# RUN python3 -c "import cudnn"
+
+# Build GPGPU-Sim workloads
+# WORKDIR /gainsight/workloads/accel-sim-benchmarks
+# RUN source ./src/setup_environment && make all -i -j$(nproc) -C ./src 
+# Download data manually to reduce size of Docker images
+# RUN make data -C ./src
+# RUN rm -rf all.gpgpu-sim-app-data.tgz
+
+# Get CUDA samples manually to reduce size of Docker images
+# WORKDIR /gainsight/workloads
+# RUN wget https://github.com/NVIDIA/cuda-samples/archive/refs/tags/v11.8.tar.gz
+# RUN tar -xzvf v11.8.tar.gz
+# WORKDIR /gainsight/workloads/cuda-samples-11.8
+# RUN make -j$(nproc)
