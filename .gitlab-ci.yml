@@ -6,8 +6,10 @@ variables:
 
 stages:
   - build_base
-  - build_prereqs
-  - build_python_env
+  - build_python_deps
+  - build_scale_sim
+  - build_accel_sim
+  - build_polybench
   - build_final
 
 # common Kaniko settings
@@ -53,13 +55,13 @@ build-base:
       --cache=true
       --cache-repo=${CACHE_REPO}
 
-build-prereqs:
+build-python-deps:
   <<: *docker-build
-  stage: build_prereqs
+  stage: build_python_deps
   needs: ["build-base"]
   variables:
-    TARGET: prereqs
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHORT_SHA
+    TARGET: python_deps
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_deps-$CI_COMMIT_SHORT_SHA
   script:
     - >
       /kaniko/executor
@@ -73,13 +75,53 @@ build-prereqs:
       --cache=true
       --cache-repo=${CACHE_REPO}
 
-build-python-env:
+build-scale-sim:
   <<: *docker-build
-  stage: build_python_env
-  needs: ["build-prereqs"]
+  stage: build_scale_sim
+  needs: ["build-python-deps"]
   variables:
-    TARGET: python_env
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHORT_SHA
+    TARGET: scale_sim
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:scale_sim-$CI_COMMIT_SHORT_SHA
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true
+      --cache-repo=${CACHE_REPO}
+
+build-accel-sim:
+  <<: *docker-build
+  stage: build_accel_sim
+  needs: ["build-scale-sim"]
+  variables:
+    TARGET: accel_sim
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:accel_sim-$CI_COMMIT_SHORT_SHA
+  script:
+    - >
+      /kaniko/executor
+      --context $CI_PROJECT_DIR
+      --dockerfile $CI_PROJECT_DIR/Dockerfile
+      --target $TARGET
+      --destination $DEST
+      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
+      --build-arg CI_BUILD="true"
+      --skip-unused-stages
+      --cache=true
+      --cache-repo=${CACHE_REPO}
+
+build-polybench:
+  <<: *docker-build
+  stage: build_polybench
+  needs: ["build-accel-sim"]
+  variables:
+    TARGET: polybench
+    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:polybench-$CI_COMMIT_SHORT_SHA
   script:
     - >
       /kaniko/executor
@@ -96,7 +138,7 @@ build-python-env:
 build-final:
   <<: *docker-build
   stage: build_final
-  needs: ["build-python-env"]
+  needs: ["build-polybench"]
   variables:
     TARGET: final
     DEST_COMMIT: $CI_REGISTRY/$CI_PROJECT_PATH:$CI_COMMIT_SHORT_SHA
@@ -108,6 +150,7 @@ build-final:
       --dockerfile $CI_PROJECT_DIR/Dockerfile
       --target $TARGET
       --destination $DEST_COMMIT
+      --destination $DEST_LATEST # Also tag the final image as latest
       --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
       --build-arg CI_BUILD="true"
       --skip-unused-stages
