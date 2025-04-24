@@ -28,6 +28,15 @@ ARG CI_BUILD="false"
 # COMMENT THIS OUT IF NOT USING SSH
 COPY . /gainsight
 
+# Set symbolic links
+RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
+RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p logs
+RUN ln -sfn /gainsight/lib/nvbit_release/core/libnvbit.a /gainsight/backend/ncu-nvbit/libnvbit.a
+
 FROM base AS prereqs
 
 # Install essential packages and update repositories
@@ -63,15 +72,6 @@ RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && s
 #     echo "Manual build detected. Cloning repository."; \
 #     git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
 #     fi
-
-# Set symbolic links
-RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
-RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
-RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
-RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
-RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
-RUN mkdir -p logs
-RUN ln -sfn /gainsight/lib/nvbit_release/core/libnvbit.a /gainsight/backend/ncu-nvbit/libnvbit.a
 
 # Set environment variables
 ENV CUDA_INSTALL_PATH=/usr/local/cuda-11.8
