@@ -1,7 +1,4 @@
 stages:
-  # - build_base
-  # - build_prereqs
-  # - build_python_env
   - build_final
 
 # common Kaniko settings
@@ -34,62 +31,15 @@ stages:
 
 build-base:
   <<: *docker-build
-  stage: build_base
-  variables:
-    TARGET: base
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:base-$CI_COMMIT_SHORT_SHA
-  script:
-    - >
-      /kaniko/executor
-      --context $CI_PROJECT_DIR
-      --dockerfile $CI_PROJECT_DIR/Dockerfile
-      --target $TARGET
-      --destination $DEST
-      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
-      --build-arg CI_BUILD="true"
-      --skip-unused-stages
-      --cache=true
-      --cache-repo=${CACHE_REPO}
+  when: never
 
 build-prereqs:
   <<: *docker-build
-  stage: build_prereqs
-  needs: ["build-base"]
-  variables:
-    TARGET: prereqs
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:prereqs-$CI_COMMIT_SHORT_SHA
-  script:
-    - >
-      /kaniko/executor
-      --context $CI_PROJECT_DIR
-      --dockerfile $CI_PROJECT_DIR/Dockerfile
-      --target $TARGET
-      --destination $DEST
-      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
-      --build-arg CI_BUILD="true"
-      --skip-unused-stages
-      --cache=true
-      --cache-repo=${CACHE_REPO}
+  when: never
 
 build-python-env:
   <<: *docker-build
-  stage: build_python_env
-  needs: ["build-prereqs"]
-  variables:
-    TARGET: python_env
-    DEST: $CI_REGISTRY/$CI_PROJECT_PATH:python_env-$CI_COMMIT_SHORT_SHA
-  script:
-    - >
-      /kaniko/executor
-      --context $CI_PROJECT_DIR
-      --dockerfile $CI_PROJECT_DIR/Dockerfile
-      --target $TARGET
-      --destination $DEST
-      --build-arg SSH_PRIVATE_KEY="$SSH_PRIVATE_KEY"
-      --build-arg CI_BUILD="true"
-      --skip-unused-stages
-      --cache=true
-      --cache-repo=${CACHE_REPO}
+  when: never
 
 build-final:
   <<: *docker-build
