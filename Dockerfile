@@ -25,24 +25,6 @@ SHELL ["/bin/bash", "-c"]
 ARG SSH_PRIVATE_KEY
 ARG CI_BUILD="false"
 
-# COMMENT THIS OUT IF NOT USING SSH
-COPY . /gainsight
-# COPY ./backend/accel-sim/util/tracer_nvbit /gainsight/backend/accel-sim/util/tracer_nvbit
-# COPY ./lib /gainsight/lib
-# COPY ./backend/accel-sim/gpu-simulator/extern /gainsight/backend/accel-sim/gpu-simulator/extern
-
-# Set symbolic links
-RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
-RUN mkdir -p /gainsight/backend/accel-sim/util/tracer_nvbit
-RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
-RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
-RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
-RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
-RUN mkdir -p logs
-# RUN ln -sfn /gainsight/lib/nvbit_release/core/libnvbit.a /gainsight/backend/ncu-nvbit/libnvbit.a
-
-FROM base AS prereqs
-
 # Install essential packages and update repositories
 RUN apt-get update && apt-get -y upgrade
 # Pacific Time used as default timezone, change as needed
@@ -67,15 +49,33 @@ RUN ./anaconda3/bin/conda init bash
 SHELL ["/bin/bash", "-c"]
 RUN /opt/anaconda3/bin/conda create -y -n gainsight python=3.12
 
+FROM base AS prereqs
+
 # Setup repository - either from CI context or by cloning
-WORKDIR /
-RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && ssh-keyscan gitlab.com >> ~/.ssh/known_hosts && ssh-keyscan code.stanford.edu >> ~/.ssh/known_hosts
+# WORKDIR /
+# RUN mkdir -p -m 0600 ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts && ssh-keyscan gitlab.com >> ~/.ssh/known_hosts && ssh-keyscan code.stanford.edu >> ~/.ssh/known_hosts
 
 # Copy repository if CI_BUILD is true, otherwise clone it
 # RUN --mount=type=ssh if [ "$CI_BUILD" = "false" ]; then \
 #     echo "Manual build detected. Cloning repository."; \
 #     git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git; \
 #     fi
+
+# COMMENT THIS OUT IF NOT USING SSH
+COPY . /gainsight
+# COPY ./backend/accel-sim/util/tracer_nvbit /gainsight/backend/accel-sim/util/tracer_nvbit
+# COPY ./lib /gainsight/lib
+# COPY ./backend/accel-sim/gpu-simulator/extern /gainsight/backend/accel-sim/gpu-simulator/extern
+
+# Set symbolic links
+RUN rm -rf /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+# RUN mkdir -p /gainsight/backend/accel-sim/util/tracer_nvbit
+RUN ln -sfn /gainsight/lib/nvbit_release /gainsight/backend/accel-sim/util/tracer_nvbit/nvbit_release
+RUN rm -rf /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p /gainsight/backend/accel-sim/gpu-simulator/extern
+RUN ln -sfn /gainsight/lib/pybind11 /gainsight/backend/accel-sim/gpu-simulator/extern/pybind11
+RUN mkdir -p logs
+# RUN ln -sfn /gainsight/lib/nvbit_release/core/libnvbit.a /gainsight/backend/ncu-nvbit/libnvbit.a
 
 # Set environment variables
 ENV CUDA_INSTALL_PATH=/usr/local/cuda-11.8
