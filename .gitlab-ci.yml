@@ -1,7 +1,7 @@
 stages:
-  - build_base
-  - build_prereqs
-  - build_python_env
+  # - build_base
+  # - build_prereqs
+  # - build_python_env
   - build_final
 
 # common Kaniko settings
