@@ -74,7 +74,7 @@ COPY requirements.txt ./
 
 # Install Python requirements from requirements.txt
 SHELL ["/opt/anaconda3/bin/conda", "run", "--no-capture-output", "-n", "gainsight", "/bin/bash", "-c"]
-RUN MAKEFLAGS="-j$(nproc)" pip3 install -I -r requirements.txt
+RUN MAKEFLAGS="-j$(nproc)" pip3 install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu118
 
 FROM python_deps AS scale_sim
 # Install SCALE-Sim
