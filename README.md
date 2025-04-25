@@ -15,24 +15,6 @@ This repository contains the source code for the Gainsight project, which aims t
 
 ## Quick Start
 
-### Clone the Repository
-
-> [!warning]
-> As of [release v1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), the source code for the following submodules are not yet publicly available through Git due to technical issues:
-> - `backend/scalesim`
-> - `lib/nvbit_release`
-> - `workloads/polybenchGpu`
-> 
-> Please refer to the latest distribution of [Docker image](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481) for the complete source code.
-
-
-It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
-
-```bash
-git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
-git submodule update --init --recursive
-```
-
 ### Running with Docker
 
 Docker is the preferred method of running this project.
@@ -48,12 +30,36 @@ You can then run a sample CUDA program using the GPU simulator backend by runnin
 
 ```bash
 cd /gainsight && conda activate gainsight
-sh scripts/pipe_cleaner.sh
+bash scripts/pipe_cleaner.sh
 ```
 
 After the script finishes, you can view the output in the `logs/render` directory.
+You can refer to [the data format wiki page](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home/Data-Formats) for more information about what each of the output files means.
 
-For more information about running the project, refer to the [installation guide](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home/Installation).
+For more information about initializing and running the project, refer to the [installation guide](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home/Installation).
+
+### Clone the Repository
+
+Please following the following steps to clone the repository and its submodules if you want to build the project from source or contribute to the project.
+
+> [!warning]
+> As of [release v1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), the source code for the following submodules are not yet publicly available through Git due to technical issues:
+> 
+> - `backend/scalesim`
+> - `lib/nvbit_release`
+> - `lib/pybind11`
+> - `workloads/polybenchGpu`
+> 
+> Thus running `git submodule update --init --recursive` will not work for these submodules.
+> Please refer to the latest distribution of [Docker image](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481) for the complete source code.
+
+It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
+
+```bash
+git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
+git submodule update --init --recursive backend/accel-sim docs
+```
+
 
 ## Wiki and Publication
 
