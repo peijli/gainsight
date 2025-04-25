@@ -1,0 +1,58 @@
+# Contributing to GainSight
+
+Thank you for your interest in contributing to GainSight! This document outlines the process for contributing to this project, which aims to profile memory access patterns in machine learning workloads.
+
+## Getting Started
+
+### Setting Up the Environment
+
+1. Clone the repository following the instructions in the [README.md](README.md):
+    ```bash
+    git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
+    git submodule update --init --recursive
+    ```
+2. Set up the environment following the detailed steps in the [Installation guide](docs/home/Installation.md).
+3. Test your setup using the simple test script:
+    ```bash
+    bash scripts/pipe_cleaner.sh
+    ```
+    This script will test the GPU simulator backend and ensure everything is working properly.
+
+## Contribution Process
+
+### Issues-Based Development
+
+We ideally wish to organize our development around (issues)[https://code.stanford.edu/tambe-lab/gainsight/-/issues]:
+
+1. **Create an Issue**: Before working on a bug fix or feature, create an issue in the GitLab project describing the problem or feature request.
+2. **Branch Creation**: Create a branch based on the issue:
+    ```bash
+    git checkout -b <issue_number>_description
+    ```
+3. **Make Changes**: Implement your changes, making sure to follow the project's coding style and guidelines.
+4. **Submit a [Merge Request](https://code.stanford.edu/tambe-lab/gainsight/-/merge_requests)**: Once your changes are ready, submit a merge request (MR) to the master branch, referencing the issue number in the MR description.
+5. **Code Review**: Your MR will be reviewed by project maintainers. Be prepared to make changes based on feedback.
+
+### Submodule Contributions
+
+If you want to contribute to specific submodules (backends, workloads, or dependencies):
+
+1. Identify the corresponding GitLab project for the submodule you wish to modify.
+2. Follow the same issues-based approach, but create issues and merge requests in the relevant submodule's repository instead of the main GainSight project.
+3. After your changes are accepted in the submodule, update the submodule reference in the main GainSight project.
+
+### CI/CD Pipeline
+
+All merge requests are subject to our [CI/CD pipeline](https://code.stanford.edu/tambe-lab/gainsight/-/pipelines):
+
+1. The pipeline builds a Docker image with your changes integrated into the GainSight tool.
+2. Project maintainers will review the pipeline results.
+3. As a general rule, only merge requests that pass the pipeline will be accepted.
+4. If your pipeline fails, review the logs to identify and fix the issues before requesting another review.
+
+## Community Guidelines
+
+1. **Licensing**: All contributed code must comply with the [Apache 2.0 license](https://www.apache.org/licenses/LICENSE-2.0.txt). Make sure any new files contain the appropriate license header.
+2. **Academic Integrity**: Respect academic citation practices if you incorporate ideas from published works.
+3. **Code of Conduct**: Be respectful to other contributors and maintain a professional tone in all communications.
+4. **Documentation**: Update relevant documentation as needed for your changes.
