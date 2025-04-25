@@ -17,6 +17,15 @@ This repository contains the source code for the Gainsight project, which aims t
 
 ### Clone the Repository
 
+> [!warning]
+> As of [release v1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), the source code for the following submodules are not yet publicly available through Git due to technical issues:
+> - `backend/scalesim`
+> - `lib/nvbit_release`
+> - `workloads/polybenchGpu`
+> 
+> Please refer to the latest distribution of [Docker image](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481) for the complete source code.
+
+
 It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
 
 ```bash
