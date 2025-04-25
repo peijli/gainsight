@@ -2,11 +2,15 @@
 
 > Original author: Peijing Li, peli@stanford.edu
 
+<div align="center">
+<img src="logo.png" alt="GainSight Logo" width="30%">
+</div>
+
 This repository contains the source code for the Gainsight project, which aims to profile memory access patterns in machine learning workloads to align program behavior with the characteristics of gain cell memories and other forms of emerging on-chip memory.
 
-<!-- Include org.png occupying 40\% page width -->
+<!-- Include logo.png for left 20% of page width and org.png for right 75% of page width -->
 <div align="center">
-  <img src="./org.png" alt="Gainsight Logo" width="60%">
+<img src="org.png" alt="Stanford University Logo" width="75%">
 </div>
 
 ## Quick Start
