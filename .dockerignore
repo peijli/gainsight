@@ -93,7 +93,7 @@ slurm*.out
 get-pip.py
 *.tar.gz
 all_logs.tar.gz
-output.png
+*.png
 .cache/
 sosize-*.txt
 

@@ -3,7 +3,7 @@
 > Original author: Peijing Li, peli@stanford.edu
 
 <div align="center">
-<img src="logo.png" alt="GainSight Logo" width="30%">
+<img src="logo.png" alt="GainSight Logo">
 </div>
 
 This repository contains the source code for the Gainsight project, which aims to profile memory access patterns in machine learning workloads to align program behavior with the characteristics of gain cell memories and other forms of emerging on-chip memory.
