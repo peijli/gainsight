@@ -1,6 +1,46 @@
-# Root Repository for Gainsight
+# GainSight: Profile-Guided Design for Heterogeneous On-Chip Memories in Next-Generation AI Accelerators
+
+> Original author: Peijing Li, peli@stanford.edu
 
 This repository contains the source code for the Gainsight project, which aims to profile memory access patterns in machine learning workloads to align program behavior with the characteristics of gain cell memories and other forms of emerging on-chip memory.
+
+<!-- Include org.png occupying 40\% page width -->
+<div align="center">
+  <img src="./org.png" alt="Gainsight Logo" width="60%">
+</div>
+
+## Quick Start
+
+### Clone the Repository
+
+It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
+
+```bash
+git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
+git submodule update --init --recursive
+```
+
+### Running with Docker
+
+Docker is the preferred method of running this project.
+Pull and run the Docker image using the following commands.
+You can find more information about the Docker image in the [Container Registry](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481).
+
+```bash
+docker pull scr.svc.stanford.edu/tambe-lab/gainsight:latest
+docker run --gpus all -it --rm scr.svc.stanford.edu/tambe-lab/gainsight:latest
+```
+
+You can then run a sample CUDA program using the GPU simulator backend by running the following command within the Docker container:
+
+```bash
+cd /gainsight && conda activate gainsight
+sh scripts/pipe_cleaner.sh
+```
+
+After the script finishes, you can view the output in the `logs/render` directory.
+
+For more information about running the project, refer to the [installation guide](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home/Installation).
 
 ## Wiki and Publication
 
@@ -19,35 +59,6 @@ In order to cite this work, please use the following BibTeX entry:
     primaryClass={cs.AR},
     url={https://doi.org/10.48550/arXiv.2504.14866}, 
 }
-```
-
-## Quick Start
-
-Docker is the preferred method of running this project.
-It is assumed that you are running a *nix-based operation system of the x86_64 architecture with an NVIDIA GPU from anywhere between the Kepler and Hopper architectures.
-Please refer to the [official Docker documentation](https://docs.docker.com/engine/install/) for instructions on how to install Docker and the [official NVIDIA Container Toolkit documentation](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) for instructions on how to install the NVIDIA Container Toolkit necessary for GPU support.
-
-After building or pulling the Docker image, you can run the Docker container and interact with the tool by running the following command:
-
-```bash
-docker run --gpus all -it --rm gainsight:base
-```
-
-You can run a sample CUDA program using the GPU simulator backend by running the following command:
-
-```bash
-sh scripts/pipe_cleaner.sh
-```
-
-After the script finishes, you can view the output in the `logs/render` directory.
-
-### Source Code
-
-It is essential to clone this repository with the `--recursive` flag to ensure that all submodules are cloned as well. If you have already cloned the repository without the `--recursive` flag, you can run the following command to clone the submodules:
-
-```bash
-git clone --recursive git@code.stanford.edu:tambe-lab/gainsight.git
-git submodule update --init --recursive
 ```
 
 ### License
