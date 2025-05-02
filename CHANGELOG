@@ -3,6 +3,7 @@
 ## [Version 1.0.0-beta](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-beta), May 2, 2025
 
 - Fixed repository permissions issues for all submodules.
+- Cleaned up the repository structure and removed unnecessary files.
 - Migrated documentation from `docs` to new repository at <https://code.stanford.edu/tambe-lab/gainsite.git>, and hosted on <https://gainsight.stanford.edu>. This new Gainsite repository also hosts other artifacts related to the project.
 - Updated Python scripts and documentation in the SCALE-Sim submodule.
 
@@ -24,3 +25,4 @@
   - `workloads/polybenchGpu`
 - Further updates are expected for the documentation
 - Further updates are expected for reproducing artifacts featured in the [arXiv preprint](https://arxiv.org/abs/2504.14866)
+- The outputs of the SCALE-Sim backend are not to the centralized `logs` directory, and manual copying is required for the logs to work with the GainSight frontend.
