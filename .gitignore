@@ -39,3 +39,4 @@ all_logs.tar.gz
 
 notebook/cuda_samples/
 scripts/tmp/
+setup.sh

@@ -12,10 +12,14 @@
 # limitations under the License.
 
 ########################################################################
-# This script is DEPRECATED for production use. It is only used for
-# development purposes. 
-# The preferred way to run GainSight is to use the docker image.
+# The preferred way to run GainSight is to use the docker image,
+# where this script is not needed.
 # Refer to https://gainsight.stanford.edu/installation/ for more details.
+#
+# For development purposes, this script is used to set up the environment
+# for GainSight every time there is a new shell session.
+# Dupliate this script to setup.sh and modify it as needed in case
+# environment variables are not set correctly.
 ########################################################################
 
 # Get the current directory
