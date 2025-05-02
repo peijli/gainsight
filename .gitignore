@@ -23,9 +23,7 @@ condaenv*
 **/.ipynb_checkpoints
 
 # Specific backend files
-backend/ncu-nvbit/libnvbit.a
-backend/ncu-nvbit/cupti_samples
-backend/ncu-nvbit/cupti_docs
+backend/ncu-nvbit/
 backend/python-scripts/*.csv
 
 slurm*.out
