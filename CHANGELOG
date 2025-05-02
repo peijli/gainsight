@@ -1,5 +1,11 @@
 # Change Log for GainSight Tools
 
+## [Version 1.0.0-beta](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-beta), May 2, 2025
+
+- Fixed repository permissions issues for all submodules.
+- Migrated documentation from `docs` to new repository at <https://code.stanford.edu/tambe-lab/gainsite.git>, and hosted on <https://gainsight.stanford.edu>. This new Gainsite repository also hosts other artifacts related to the project.
+- Updated Python scripts and documentation in the SCALE-Sim submodule.
+
 ## [Version 1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), April 24, 2025
 
 - Initial release of GainSight tools.
@@ -7,7 +13,7 @@
   - `backend/accel-sim`
   - `backend/accel-sim/gpu-simulator/gpgpu-sim`
   - `docs`
-- Publicly available Docker image for the complete source code at 
+- Publicly available Docker image for the complete source code at [Container Registry](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481).
 
 ### Known Issues
 
@@ -16,5 +22,5 @@
   - `lib/nvbit_release`
   - `lib/pybind11`
   - `workloads/polybenchGpu`
-- Further updates are expected for [documentation](https://code.stanford.edu/tambe-lab/gainsight/-/wikis/home)
+- Further updates are expected for the documentation
 - Further updates are expected for reproducing artifacts featured in the [arXiv preprint](https://arxiv.org/abs/2504.14866)

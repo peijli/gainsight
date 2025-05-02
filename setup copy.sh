@@ -13,8 +13,9 @@
 
 ########################################################################
 # This script is DEPRECATED for production use. It is only used for
-# development purposes. Please use the provided Docker container for
-# production use.
+# development purposes. 
+# The preferred way to run GainSight is to use the docker image.
+# Refer to https://gainsight.stanford.edu/installation/ for more details.
 ########################################################################
 
 # Get the current directory
