@@ -17,6 +17,23 @@
  limitations under the License.
 """
 
+"""
+gain_cell_frontend.py
+
+Module for analyzing gain cell memory behavior in GPU workloads.
+
+Provides the GainCellFrontend class to process profiling data and compute write frequencies,
+retention times, refresh requirements, area, and energy for different gain cell technologies.
+
+Contains helper functions for JSON serialization and command line execution.
+
+Args:
+    None
+
+Returns:
+    None
+"""
+
 import argparse
 import json
 import os
@@ -54,9 +71,20 @@ def _convert_to_json_serializable(obj: object) -> object:
 class GainCellFrontend:
     """Frontend class for analyzing gain cell memory behavior in GPU workloads.
 
-    This class processes profiling data from GPU workloads and analyzes
-    write frequencies, retention times, refresh rates, and area requirements
-    for different gain cell memory technologies.
+    Processes profiling data and computes write frequencies, retention times, refresh requirements,
+    area, and energy for different gain cell technologies. Use the `run` method to execute
+    the full analysis pipeline and return the results as a JSON-serializable dict.
+
+    Args:
+        profile_results_path (str): Path to the profiling results CSV file.
+        simulation (bool): Whether the profiling results are from simulation. Defaults to True.
+        sample (bool): Whether the profiling used sampling techniques. Defaults to False.
+        cluster_path (str | None): CSV path for cluster data when sampling is used. Defaults to None.
+        freq_retention_dict_path (str): Path to frequency-retention JSON dict. Defaults to "simple_gc_list.json".
+        area_power_dict_path (str): Path to area-power JSON dict. Defaults to "area_power.json".
+
+    Returns:
+        None: Initializes the frontend instance.
     """
 
     def __init__(self,
@@ -68,18 +96,18 @@ class GainCellFrontend:
                  area_power_dict_path: str = "area_power.json") -> None:
         """Initialize the GainCellFrontend with profiling data.
 
-        Arguments:
+        Sets up constants, loads dictionaries, and imports profile data for analysis.
+
+        Args:
             profile_results_path (str): Path to the profiling results CSV file.
-            simulation (bool): Whether the profiling results are from simulation.
-                Defaults to True.
-            sample (bool): Whether the profiling used sampling techniques.
-                Defaults to False.
-            cluster_path (str or None): Path to cluster data CSV file when using sampling.
-                Defaults to None.
-            freq_retention_dict_path (str): Path to the gain cell frequency retention dictionary.
-                Defaults to "simple_gc_list.json".
-            area_power_dict_path (str): Path to the area and power dictionary.
-                Defaults to "area_power.json".
+            simulation (bool): Indicates if data is from simulation. Defaults to True.
+            sample (bool): Indicates if sampling was used. Defaults to False.
+            cluster_path (str | None): Path to cluster CSV when sampling. Defaults to None.
+            freq_retention_dict_path (str): Path to frequency-retention JSON dict. Defaults to "simple_gc_list.json".
+            area_power_dict_path (str): Path to area-power JSON dict. Defaults to "area_power.json".
+
+        Returns:
+            None
         """
         # Constants
         # Lovelace GPU has frequency of 2235
