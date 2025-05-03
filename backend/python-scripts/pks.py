@@ -27,7 +27,7 @@ In MICRO-54: 54th Annual IEEE/ACM International Symposium on Microarchitecture (
 Association for Computing Machinery, New York, NY, USA, 724–737. 
 https://doi.org/10.1145/3466752.3480100
 
-TODO: implement instruction count metric
+TODO: Implement real-time monitoring of read/write frequencies, bursts, and lifetime trends.
 
 Typical usage:
     pks = PrincipalKernelSelector(
@@ -58,10 +58,15 @@ ncu_report = import_ncu_report()
 class PrincipalKernelSelector:
     """Analyzes CUDA kernel metrics to identify representative kernels.
 
-    This class implements the Principal Kernel Selection (PKS) algorithm,
-    which uses PCA and K-means clustering to identify representative CUDA kernels
-    from an NVIDIA NSight Compute report. It helps reduce simulation time by
-    selecting a smaller set of kernels that represent the full workload.
+    Implements the Principal Kernel Selection (PKS) algorithm using PCA and
+    K-means clustering to select representative CUDA kernels for simulation.
+
+    Args:
+        ncu_input_file (str): Path to the NCU report file to analyze.
+        output_dir (str, optional): Directory for saving output files. Defaults to script directory.
+
+    Returns:
+        None
 
     Attributes:
         metrics (List[str]): List of collected NCU metrics for analysis.
@@ -71,7 +76,7 @@ class PrincipalKernelSelector:
         kernel_df (pd.DataFrame): DataFrame with kernel details and cluster assignments.
         cluster_df (pd.DataFrame): DataFrame with cluster details and centroids.
         output_dir (str): Directory for saving output files.
-        bypass (bool): Flag indicating if PKS should be bypassed (e.g., for few kernels).
+        bypass (bool): Flag indicating if PKS should be bypassed.
         sum_lts_t_sectors_op_write (float): Sum of 'lts__t_sectors_op_write.sum' for all kernels.
     """
 

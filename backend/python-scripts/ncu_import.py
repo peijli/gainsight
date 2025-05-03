@@ -4,7 +4,7 @@
  Copyright 2025 Peijing Li and Stanford University
 
  Licensed under the Apache License, Version 2.0 (the "License");
- you may not use this file except in compliance with the License.
+ You may not use this file except in compliance with the License.
  You may obtain a copy of the License at
 
       https://www.apache.org/licenses/LICENSE-2.0
@@ -22,17 +22,19 @@ import sys
 
 
 def import_ncu_report():
-    """
-    Import and return the NCU report module.
-    
-    This function attempts to locate and import the ncu_report module from
-    different known locations (Docker container or local Conda environment).
-    
+    """Import and return the NCU report module.
+
+    Attempts to locate and import the `ncu_report` module from known
+    locations (Docker container or local Conda environment).
+
+    Args:
+        None
+
     Returns:
-        module: The imported ncu_report module
-        
+        module: The imported `ncu_report` module.
+
     Raises:
-        ImportError: If the ncu_report module cannot be found
+        ImportError: If the `ncu_report` module cannot be found.
     """
     # Docker NCU import path
     docker_ncu_python = "/opt/nvidia/nsight-compute/2025.1.0/extras/python"

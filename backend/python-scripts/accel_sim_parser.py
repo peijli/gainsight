@@ -408,6 +408,20 @@ class SimulationParser:
         l1_write_allocation (WriteAllocation): L1 write allocation enum.
         l2_write_policy (WritePolicy): L2 write policy enum.
         l2_write_allocation (WriteAllocation): L2 write allocation enum.
+
+    Args:
+        kernel (dict): Dictionary containing kernel metadata and log lines from `read_cache_log`.
+        log_file_path (str): Path to the log directory.
+        log_file_base (str): Base name of the log files.
+        kernel_name (str, optional): Actual kernel name. Defaults to None.
+        config_file_path (str, optional): Path to the GPGPU-Sim config file. Required.
+
+    Raises:
+        AssertionError: If `config_file_path` is None.
+        FileNotFoundError: If the config file cannot be read.
+
+    Returns:
+        None: Initializes parser state for lifetime analysis.
     """
 
     def __init__(self, kernel: dict, log_file_path: str, log_file_base: str, kernel_name: str = None, config_file_path: str = None):

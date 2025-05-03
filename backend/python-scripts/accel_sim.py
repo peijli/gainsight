@@ -69,8 +69,7 @@ from pks import PrincipalKernelSelector
 
 
 def parse_args():
-    """
-    Parse command-line arguments for the Accel-Sim runner script.
+    """Parse command-line arguments for the Accel-Sim runner script.
 
     Defines and parses arguments related to program execution, simulation options,
     tracing, sampling, and post-processing.
@@ -165,8 +164,7 @@ def parse_args():
 
 
 class AccelSimRunner:
-    """
-    Manages the process of running Accel-Sim, including tracing, sampling, and simulation.
+    """Manages the Accel-Sim workflow: tracing, sampling, simulation, and post-processing.
 
     This class encapsulates the steps required to profile a GPU program using Accel-Sim:
     1. Optionally run Nsight Compute and Principal Kernel Selection (PKS) for sampling.
@@ -188,23 +186,21 @@ class AccelSimRunner:
         ncu_file (str): Path to an existing NCU report file to use for sampling.
     """
     def __init__(self, program, args, arch="SM90_H100", verbose=False, delete=False, rename=None, ncu_file=None):
-        """
-        Initialize the AccelSimRunner.
+        """Initialize the AccelSimRunner.
 
-        Sets up paths, log file names, and configuration based on input arguments.
-        Determines the actual executable and arguments, handling Python scripts.
+        Sets up paths, log naming, and execution environment based on input parameters.
 
         Args:
-            program (str): The program to profile (path or name like 'python').
+            program (str): Path or name of the program to profile.
             args (List[str]): Arguments to pass to the program.
-            arch (str): Target GPU architecture. Defaults to "SM90_H100".
-            verbose (bool): Enable verbose simulation output. Defaults to False.
-            delete (bool): Delete existing trace directory. Defaults to False.
-            rename (str, optional): Custom base name for log files. Defaults to None.
-            ncu_file (str, optional): Path to an existing NCU report for sampling. Defaults to None.
+            arch (str): GPU architecture (default: "SM90_H100").
+            verbose (bool): Enable verbose simulator logging.
+            delete (bool): Remove existing traces directory.
+            rename (str): Custom base name for log files.
+            ncu_file (str): Existing Nsight Compute report for sampling.
 
-        TODO:
-            - Configure different architectures more robustly.
+        Returns:
+            None: Initializes runner state and prepares directories.
         """
         # Convert program to absolute path if it's a relative path
         self.program = os.path.abspath(program) if not program in [
@@ -252,8 +248,7 @@ class AccelSimRunner:
         self.ncu_file = ncu_file
 
     def run_tracer(self, sample=False):
-        """
-        Run the NVBit tracer to generate SASS instruction traces for the program.
+        """Run the NVBit tracer to generate SASS instruction traces for the program.
 
         Sets up the environment for the NVBit tracer tool, executes the target program
         under the tracer, and then runs the post-processing script to convert raw
@@ -261,14 +256,13 @@ class AccelSimRunner:
         deletes the intermediate `.trace` files.
 
         Args:
-            sample (bool): Whether kernel sampling is enabled (passed as SAMPLE env var).
-                           Defaults to False.
+            sample (bool): Enable kernel sampling via environment variable. Defaults to False.
 
         Returns:
-            str: The path to the directory containing the generated traces.
+            str: Path to the directory containing processed traces.
 
         Raises:
-            FileNotFoundError: If the target program executable does not exist.
+            FileNotFoundError: If the program executable is not found.
         """
         trace_path = os.path.join(self.log_file_path, 'traces')
         project_root = os.getenv('PROJECT_ROOT', '/gainsight')
@@ -347,9 +341,7 @@ class AccelSimRunner:
         based on regex patterns.
 
         Args:
-            no_write_allocate (bool): If True, uses a simulator configuration file
-                                      that disables write allocation in caches.
-                                      Defaults to False.
+            no_write_allocate (bool): Disable cache write-allocate configuration. Defaults to False.
 
         Returns:
             None: Executes the simulation and writes log files.
@@ -459,8 +451,7 @@ class AccelSimRunner:
             verbose_log_file.close()
 
     def run_sampling(self, sample_delete=False):
-        """
-        Perform kernel sampling using Nsight Compute and Principal Kernel Selection (PKS).
+        """Perform kernel sampling using Nsight Compute and Principal Kernel Selection (PKS).
 
         If an NCU report (`self.ncu_file`) is not provided, it first runs Nsight Compute
         to generate one. Then, it runs the `PrincipalKernelSelector` on the NCU report
@@ -470,14 +461,13 @@ class AccelSimRunner:
         corresponding to the selected kernels.
 
         Args:
-            sample_delete (bool): If True, delete trace files (`.traceg`) that are
-                                  not selected by PKS. Defaults to False.
+            sample_delete (bool): Remove traces not selected by PKS. Defaults to False.
 
         Returns:
-            str: The path to the directory containing the potentially modified `kernelslist.g`.
+            str: Path to the directory with updated `kernelslist.g`.
 
         Raises:
-            Exception: Propagates exceptions raised during NCU execution or PKS analysis.
+            Exception: Propagates errors from NCU or PKS execution.
         """
         trace_path = os.path.join(
             self.log_file_path, 'traces', 'kernelslist.g')
@@ -527,8 +517,7 @@ class AccelSimRunner:
             return trace_path
 
     def run_post_processing(self, config_file, sample=False):
-        """
-        Run post-processing scripts on the simulation results.
+        """Post-process simulation outputs into CSV and JSON reports.
 
         First, runs the `accel_sim_parser.run_parser` function to generate CSV summaries
         (`*.sim.csv`, `*.sim_l1.csv`, `*.sim_l2.csv`) from the simulation cache log.
@@ -536,12 +525,11 @@ class AccelSimRunner:
         (`*.frontend.json`) for visualization or further analysis.
 
         Args:
-            config_file (str): Path to the GPGPU-Sim configuration file used during simulation.
-            sample (bool): Flag indicating if sampling was used (passed to frontend script).
-                           Defaults to False.
+            config_file (str): Path to GPGPU-Sim configuration used during simulation.
+            sample (bool): Indicates if sampling was used. Defaults to False.
 
         Returns:
-            None: Executes post-processing scripts and generates output files.
+            None: Outputs `.sim.csv`, `.sim_l1.csv`, `.sim_l2.csv` and `.frontend.json`.
         """
         cache_log_path = os.path.join(
             self.log_file_path, f"{self.log_file_name}.sim.csv")
