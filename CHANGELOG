@@ -7,6 +7,12 @@
 - Migrated documentation from `docs` to new repository at <https://code.stanford.edu/tambe-lab/gainsite.git>, and hosted on <https://gainsight.stanford.edu>. This new Gainsite repository also hosts other artifacts related to the project.
 - Updated Python scripts and documentation in the SCALE-Sim submodule.
 
+### Known Issues
+
+- The Python runner scripts for the Accel-Sim and SCALE-Sim backends are not stored in a centralized location -- the scripts for the former backend is located in `backend/python-scripts` and the scripts for the latter backend is located in `backend/scalesim/python`.
+- The frontend processing scripts for the two backends are still separate even though they are functionallyn identical. The frontend processing scripts for the Accel-Sim backend is `frontend/gain_cell_frontend.py` and for the SCALE-Sim backend is `frontend/scale_sim_frontend.py`.
+- The log file storage locations for the two backends are still separate. We will centralize the log file storage locations to `/logs` in a future release.
+
 ## [Version 1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), April 24, 2025
 
 - Initial release of GainSight tools.
@@ -25,4 +31,3 @@
   - `workloads/polybenchGpu`
 - Further updates are expected for the documentation
 - Further updates are expected for reproducing artifacts featured in the [arXiv preprint](https://arxiv.org/abs/2504.14866)
-- The outputs of the SCALE-Sim backend are not to the centralized `logs` directory, and manual copying is required for the logs to work with the GainSight frontend.
