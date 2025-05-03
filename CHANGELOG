@@ -9,6 +9,7 @@
 ### Known Issues
 
 - The issues regarding project file organization and repository structure mentioned in the previous release are still present.
+- The Stanford Container Registry might be deprecated soon and suffers from the critical issue of not being able to delete existing images. We might have to migrate the Docker images to a different registry in the future, but figuring out how to migrate the CI/CD pipeline is non-trivial.
 
 ## [Version 1.0.0-beta](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-beta), May 2, 2025
 
