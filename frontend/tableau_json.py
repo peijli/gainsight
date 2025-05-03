@@ -14,13 +14,33 @@
  limitations under the License.
  """
 
+"""
+tableau_json.py
+
+Module for reformatting frontend JSON results into a tabular DataFrame format suitable for CSV export.
+
+Provides the `reformat_data` function to convert nested JSON objects into a flat list of records.
+"""
+
 import os
 import sys
 import numpy as np
 import pandas as pd
 import json
 
-def reformat_data(data):
+def reformat_data(data: list) -> list:
+    """Convert a list of frontend JSON dictionaries into a flat list of rows for CSV export.
+
+    Iterates over JSON objects containing L1/L2 cache metrics and extracts fields for each device type.
+    Constructs a row for each combination of cache level and device type with Name, Date, Time, Cache Level,
+    Type, Refresh, Area, and Energy fields.
+
+    Args:
+        data (list): List of JSON-loaded dictionaries with frontend analysis results.
+
+    Returns:
+        list: List of dicts, each representing a row suitable for pandas DataFrame creation and CSV export.
+    """
     # Create a list to hold the reformatted data
     reformatted_data = []
 

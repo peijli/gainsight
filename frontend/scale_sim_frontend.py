@@ -3,6 +3,16 @@ import os
 import json
 import numpy as np
 
+"""
+scale_sim_frontend.py
+
+Module for processing Scale-Sim workload data to produce frontend JSON summaries.
+
+Provides functions to load gain cell retention and area-power data, process workload logs,
+convert objects to JSON serializable forms, and aggregate results.
+
+"""
+
 project_root = os.environ.get("PROJECT_ROOT", os.path.join(
     os.path.dirname(__file__), ".."))
 scale_sim_log_dir = os.path.join(project_root, "scalesim_logs")
@@ -10,8 +20,17 @@ scale_sim_output_dir = os.path.join(project_root, "scalesim_logs", "scale-sim-pr
 area_efficiency = 0.6
 subdivisions = ["ifmap", "ofmap", "filter"]
 
-def get_freq_retention(gc_list_path: str = None):
-    
+def get_freq_retention(gc_list_path: str = None) -> dict:
+    """Load and convert gain cell frequency retention data.
+
+    Reads JSON gain cell list and converts to NumPy arrays for write frequencies and retention times.
+
+    Args:
+        gc_list_path (str): Path to gain cell frequency retention JSON. Defaults to None.
+
+    Returns:
+        dict: Dictionary with keys 'write_freq', 'hybrid_retention', 'oxide_retention' containing numpy arrays.
+    """
     if gc_list_path is None:
         gc_list_path = os.path.join(
             os.path.dirname(__file__), "simple_gc_list.json")
@@ -45,7 +64,15 @@ def get_freq_retention(gc_list_path: str = None):
         "oxide_retention": oxide_retention
     }
     
-def get_area_power(area_power_dict_path: str = None):
+def get_area_power(area_power_dict_path: str = None) -> tuple:
+    """Load area and power dictionaries from JSON file.
+
+    Args:
+        area_power_dict_path (str): Path to area-power JSON dict. Defaults to None.
+
+    Returns:
+        tuple: Two dictionaries (gain_cell_size, gain_cell_power) mapping device names to area and power values.
+    """
     if area_power_dict_path is None:
         area_power_dict_path = os.path.join(
             os.path.dirname(__file__), "area_power.json")
@@ -57,18 +84,31 @@ def get_area_power(area_power_dict_path: str = None):
             i[0]: i[1].get("power", 0) for i in area_power_list}
         return gain_cell_size, gain_cell_power
 
-def get_full_path(workload_name, workload_size, dataflow):
+def get_full_path(workload_name: str, workload_size: str, dataflow: str) -> str:
+    """Construct full path to Scale-Sim log directory for a given workload.
+
+    Args:
+        workload_name (str): Name of the workload.
+        workload_size (str): Size identifier of the workload.
+        dataflow (str): Dataflow type string.
+
+    Returns:
+        str: Full filesystem path to the workload's Scale-Sim logs.
+    """
     return os.path.join(scale_sim_log_dir, f"{workload_name}_{workload_size}_{dataflow}")
 
 
 def convert_to_json_serializable(obj: object) -> object:
     """Convert NumPy types to native Python types for JSON serialization.
 
-    Arguments:
-        obj (dict or list): The object to convert.
+    Handles numpy integers, floats, arrays, dicts, and lists by converting them
+    to native Python integers, floats, lists, and dicts.
+
+    Args:
+        obj (object): The object to convert (list, dict, numpy types).
 
     Returns:
-        object: The converted object in a JSON serializable format.
+        object: JSON-serializable version of the input object.
     """
     if isinstance(obj, (np.integer, np.int64)):
         return int(obj)
@@ -84,8 +124,19 @@ def convert_to_json_serializable(obj: object) -> object:
         return obj
 
 
-def process_workload(full_path):
-    
+def process_workload(full_path: str) -> dict:
+    """Process a Scale-Sim workload directory and generate frontend JSON summary.
+
+    Loads aggregate and detail CSVs for each layer, computes write frequencies,
+    refresh counts, area, and energy for different gain cell devices, and dumps
+    the results to a JSON file.
+
+    Args:
+        full_path (str): Filesystem path to the workload logs directory.
+
+    Returns:
+        dict: JSON-serializable dictionary summarizing the workload results.
+    """
     freq_retention_dict = get_freq_retention()
     gain_cell_size, gain_cell_power = get_area_power()
     

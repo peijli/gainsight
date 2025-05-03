@@ -17,6 +17,17 @@
  limitations under the License.
 """
 
+"""
+gain_cell_frontend.py
+
+Module for analyzing gain cell memory behavior in GPU workloads.
+
+Provides the GainCellFrontend class to process profiling data and compute write frequencies,
+retention times, refresh requirements, area, and energy for different gain cell technologies.
+
+Contains helper functions for JSON serialization and command line execution.
+"""
+
 import argparse
 import json
 import os
@@ -31,8 +42,10 @@ import seaborn as sns
 def _convert_to_json_serializable(obj: object) -> object:
     """Convert NumPy types to native Python types for JSON serialization.
 
-    Arguments:
-        obj (dict or list): The object to convert.
+    Handles numpy integers, floats, arrays, dicts, and lists by converting them to native Python types.
+
+    Args:
+        obj (object): The object to convert.
 
     Returns:
         object: The converted object in a JSON serializable format.
@@ -54,9 +67,20 @@ def _convert_to_json_serializable(obj: object) -> object:
 class GainCellFrontend:
     """Frontend class for analyzing gain cell memory behavior in GPU workloads.
 
-    This class processes profiling data from GPU workloads and analyzes
-    write frequencies, retention times, refresh rates, and area requirements
-    for different gain cell memory technologies.
+    Processes profiling data and computes write frequencies, retention times, refresh requirements,
+    area, and energy for different gain cell technologies. Use the `run` method to execute
+    the full analysis pipeline and return the results as a JSON-serializable dict.
+
+    Args:
+        profile_results_path (str): Path to the profiling results CSV file.
+        simulation (bool): Whether the profiling results are from simulation. Defaults to True.
+        sample (bool): Whether the profiling used sampling techniques. Defaults to False.
+        cluster_path (str | None): CSV path for cluster data when sampling is used. Defaults to None.
+        freq_retention_dict_path (str): Path to frequency-retention JSON dict. Defaults to "simple_gc_list.json".
+        area_power_dict_path (str): Path to area-power JSON dict. Defaults to "area_power.json".
+
+    Returns:
+        None: Initializes the frontend instance.
     """
 
     def __init__(self,
@@ -68,18 +92,18 @@ class GainCellFrontend:
                  area_power_dict_path: str = "area_power.json") -> None:
         """Initialize the GainCellFrontend with profiling data.
 
-        Arguments:
+        Sets up constants, loads dictionaries, and imports profile data for analysis.
+
+        Args:
             profile_results_path (str): Path to the profiling results CSV file.
-            simulation (bool): Whether the profiling results are from simulation.
-                Defaults to True.
-            sample (bool): Whether the profiling used sampling techniques.
-                Defaults to False.
-            cluster_path (str or None): Path to cluster data CSV file when using sampling.
-                Defaults to None.
-            freq_retention_dict_path (str): Path to the gain cell frequency retention dictionary.
-                Defaults to "simple_gc_list.json".
-            area_power_dict_path (str): Path to the area and power dictionary.
-                Defaults to "area_power.json".
+            simulation (bool): Indicates if data is from simulation. Defaults to True.
+            sample (bool): Indicates if sampling was used. Defaults to False.
+            cluster_path (str | None): Path to cluster CSV when sampling. Defaults to None.
+            freq_retention_dict_path (str): Path to frequency-retention JSON dict. Defaults to "simple_gc_list.json".
+            area_power_dict_path (str): Path to area-power JSON dict. Defaults to "area_power.json".
+
+        Returns:
+            None
         """
         # Constants
         # Lovelace GPU has frequency of 2235
@@ -143,11 +167,16 @@ class GainCellFrontend:
             "If cluster is True, simulation must also be True"
 
     def _import_gc_dict(self, gc_list_path: str = "simple_gc_list.json") -> None:
-        """Import the gain cell dictionary from a JSON file.
+        """Import gain cell frequency and retention data from JSON file.
 
-        Arguments:
-            gc_list_path (str): Path to the JSON file containing the gain cell list.
-                Defaults to "simple_gc_list.json".
+        Reads JSON file containing write frequencies and retention times and
+        converts values to NumPy arrays stored in `self.freq_retention_dict`.
+
+        Args:
+            gc_list_path (str): Path to the frequency-retention JSON file. Defaults to "simple_gc_list.json".
+
+        Returns:
+            None: Populates `self.freq_retention_dict` attribute.
         """
         with open(gc_list_path, "r") as f:
             freq_retention_dict = json.load(f)
@@ -179,16 +208,19 @@ class GainCellFrontend:
 
     def _import_profile_data(self, profile_path: str, simulation: bool = True,
                              sample: bool = False, cluster_path: str = None) -> None:
-        """Import profiling data from CSV files.
+        """Import profiling data from CSV files for kernels, L1, and L2.
 
-        Arguments:
+        Reads CSV files for kernel, L1, and L2 metrics, converts lifetimes,
+        and attaches kernel counts based on sampling or default clustering.
+
+        Args:
             profile_path (str): Path to the main profiling data CSV file.
-            simulation (bool): Whether the profiling data is from simulation.
-                Defaults to True.
-            sample (bool): Whether the profiling used sampling techniques.
-                Defaults to False.
-            cluster_path (str or None): Path to cluster data CSV file when using sampling.
-                Defaults to None.
+            simulation (bool): Whether the data is from simulation. Defaults to True.
+            sample (bool): Whether sampling was used. Defaults to False.
+            cluster_path (str | None): Path to cluster CSV when sampling. Defaults to None.
+
+        Returns:
+            None: Initializes `self.kernel_df`, `self.l1_df`, `self.l2_df`, and `self.cluster_df`.
         """
         # Get the file name
         file_name = ".".join(os.path.basename(profile_path).split(".")[:-2])
@@ -237,11 +269,13 @@ class GainCellFrontend:
     def analyze_write_freq(self, percentile: int = 90) -> None:
         """Analyze write frequency for L1 and L2 caches across all kernels.
 
-        Calculates max, percentile, and weighted average write frequencies.
+        Calculates maximum, percentile, and weighted average write frequencies based on kernel counts.
 
-        Arguments:
-            percentile (int): The percentile value (e.g., 90 for 90th percentile).
-                Defaults to 90.
+        Args:
+            percentile (int): Percentile to compute (e.g., 90 for 90th percentile). Defaults to 90.
+
+        Returns:
+            None: Sets attributes `l1_write_freq`, `l2_write_freq`, `l1_total_writes`, `l2_total_writes`, and weighted lifetimes.
         """
         # TODO: weigh write frequency calculation by kernel count
         self.l1_total_writes = np.sum([
@@ -297,21 +331,22 @@ class GainCellFrontend:
         print(f"L2 write frequency: {self.l2_write_freq}")
 
     def analyze_retention(self, percentile: int = 100) -> None:
-        """Analyze retention times for different gain cell devices.
+        """Analyze retention times for different gain cell technologies.
 
-        Computes and stores retention times (in microseconds) for different gain cell 
-        technologies (5nm Silicon, 16nm Silicon, Hybrid, Oxide) for both L1 and L2 caches.
-        
-        Arguments:
-            percentile (int): The percentile value (e.g., 100 for 100th percentile) for evaluating write frequency.
-                Defaults to 100.
+        Determines retention times (in microseconds) for 5nm/16nm silicon, Hybrid, and Oxide
+        based on computed write frequencies.
+
+        Args:
+            percentile (int): Percentile for selecting write frequency metric. Defaults to 100 (max).
+
+        Returns:
+            None: Populates `l1_gc_retention` and `l2_gc_retention` dictionaries.
         """
-        
         if percentile >= 100:
             write_freq_key = "max"
         else:
             write_freq_key = f"{percentile}%-tile"
-        
+
         # Find the entries of hybrid_retention and oxide_retention with write_freq
         # greater than the L1 and L2 write frequencies
         if self.l1_write_freq[write_freq_key] > self.freq_retention_dict["write_freq"][-1]:
@@ -345,10 +380,16 @@ class GainCellFrontend:
         # TODO: What command line outputs should be printed?
 
     def analyze_refresh(self) -> None:
-        """Analyze refresh requirements for different gain cell technologies.
+        """Analyze refresh requirements for gain cell technologies.
 
-        Calculates the number of refresh operations required for each gain cell
-        technology for both L1 and L2 caches across all kernels.
+        Computes the total number of refresh operations needed for each device
+        across all kernels for L1 and L2 caches.
+
+        Args:
+            None
+
+        Returns:
+            None: Sets `l1_refreshes` and `l2_refreshes` numpy arrays.
         """
         self.l1_refreshes = np.zeros(len(self.l1_gc_retention))
         self.l2_refreshes = np.zeros(len(self.l2_gc_retention))
@@ -391,12 +432,14 @@ class GainCellFrontend:
     def analyze_area(self, block_size: int = 32, area_efficiency: float = 0.6) -> None:
         """Analyze area requirements for different gain cell technologies.
 
-        Calculates the area required for L1 and L2 caches implemented with
-        different gain cell technologies.
+        Computes cache area based on unique addresses, block size, and device area factors.
 
-        Arguments:
-            block_size (int): The block size in bytes. Defaults to 32.
-            area_efficiency (float): The area efficiency factor. Defaults to 0.6.
+        Args:
+            block_size (int): Block size in bytes. Defaults to 32.
+            area_efficiency (float): Area efficiency factor. Defaults to 0.6.
+
+        Returns:
+            None: Sets `l1_area` and `l2_area` numpy arrays.
         """
         # Get the number of unique addresses for L1 and L2 caches for each kernel
         l1_unique_addresses = self.kernel_df["L1 Unique Addresses"].to_numpy()
@@ -429,13 +472,15 @@ class GainCellFrontend:
             print(f"\t{cell}: {area:.2f} um^2")
 
     def analyze_energy(self, block_size: int = 32) -> None:
-        """Analyze eergy requirements for different gain cell technologies.
+        """Analyze energy requirements for different gain cell technologies.
 
-        Calculates the eergy required for L1 and L2 caches implemented with
-        different gain cell technologies.
-        
-        Arguments:
-            block_size (int): The block size in bytes. Defaults to 32.
+        Calculates energy (uJ) for SRAM, silicon, and hybrid designs including refresh overheads.
+
+        Args:
+            block_size (int): Block size in bytes. Defaults to 32.
+
+        Returns:
+            None: Sets `l1_power` and `l2_power` dictionaries.
         """
         # Get the total number of reads and writes for L1 and L2 caches
         l1_total_reads = np.sum([
@@ -458,52 +503,52 @@ class GainCellFrontend:
             self.kernel_df["Kernel Count"][i]
             for i in range(len(self.kernel_df))
         ])
-        
+
         # Get the number of refreshes needed for L1 and L2 caches
         l1_refreshes_dict, l2_refreshes_dict = {}, {}
         for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
             l1_refreshes_dict[cell] = refreshes
         for cell, refreshes in zip(self.l2_gc_retention.keys(), self.l2_refreshes):
             l2_refreshes_dict[cell] = refreshes
-            
+
         self.l1_power = {
             "sram": 0.0,
             "silicon": 0.0,
             "hybrid": 0.0,
         }
-        
+
         self.l2_power = {
             "sram": 0.0,
             "silicon": 0.0,
             "hybrid": 0.0,
         }
-            
-        # Calculate SRAM power  
+
+        # Calculate SRAM power
         self.l1_power["sram"] = (l1_total_reads + l1_total_writes) * \
             self.gain_cell_power["sram"] * block_size * 8
         self.l2_power["sram"] = (l2_total_reads + l2_total_writes) * \
             self.gain_cell_power["sram"] * block_size * 8
-            
+
         # Calculate silicon power
         self.l1_power["silicon"] = \
-            (l1_total_reads + l1_total_writes + \
+            (l1_total_reads + l1_total_writes +
                 2 * l1_refreshes_dict["5nm Silicon"]) * \
             self.gain_cell_power["silicon"] * block_size * 8
         self.l2_power["silicon"] = \
-            (l2_total_reads + l2_total_writes + \
+            (l2_total_reads + l2_total_writes +
                 2 * l2_refreshes_dict["5nm Silicon"]) * \
             self.gain_cell_power["silicon"] * block_size * 8
-            
+
         # Calculate hybrid power
         self.l1_power["hybrid"] = \
-            (l1_total_reads + l1_total_writes + \
+            (l1_total_reads + l1_total_writes +
                 2 * l1_refreshes_dict["Hybrid"]) * \
             self.gain_cell_power["hybrid"] * block_size * 8
         self.l2_power["hybrid"] = \
-            (l2_total_reads + l2_total_writes + \
+            (l2_total_reads + l2_total_writes +
                 2 * l2_refreshes_dict["Hybrid"]) * \
             self.gain_cell_power["hybrid"] * block_size * 8
-            
+
         # Print out the results in uJ
         print(f"L1 cache energy for each gain cell device:")
         for cell, power in self.l1_power.items():
@@ -513,10 +558,15 @@ class GainCellFrontend:
             print(f"\t{cell}: {power:.2f} uJ")
 
     def __dict__(self) -> dict:
-        """Convert the analysis results to a dictionary.
+        """Convert analysis results into a JSON-serializable dictionary.
+
+        Gathers computed metrics for write frequency, retention, refresh, area, and energy.
+
+        Args:
+            None
 
         Returns:
-            dict: A dictionary containing all the analysis results.
+            dict: Dictionary containing all analysis results ready for JSON serialization.
         """
         l1_refreshes_dict, l2_refreshes_dict = {}, {}
         for cell, refreshes in zip(self.l1_gc_retention.keys(), self.l1_refreshes):
@@ -546,13 +596,15 @@ class GainCellFrontend:
         return _convert_to_json_serializable(result)
 
     def run(self) -> dict:
-        """Run the complete analysis pipeline.
+        """Run the full analysis pipeline.
 
-        Executes all analysis methods in sequence: write frequency analysis,
-        retention analysis, refresh analysis, and area analysis.
+        Executes methods for write frequency, retention, refresh, area, and energy analysis sequentially.
+
+        Args:
+            None
 
         Returns:
-            dict: A dictionary containing all the analysis results.
+            dict: JSON-serializable dictionary of complete analysis results.
         """
         self.analyze_write_freq()
         self.analyze_retention(percentile=90)

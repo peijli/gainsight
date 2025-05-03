@@ -1,5 +1,15 @@
 # Change Log for GainSight Tools
 
+## [Version 1.0.0-rc.1](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-rc.1), May 3, 2025
+
+- Updated Python docstrings to be published to the GainSite documentation site.
+- Setup Sphinx build for the GainSite documentation site.
+- First release to be publicly announced.
+
+### Known Issues
+
+- The issues regarding project file organization and repository structure mentioned in the previous release are still present.
+
 ## [Version 1.0.0-beta](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-beta), May 2, 2025
 
 - Fixed repository permissions issues for all submodules.
