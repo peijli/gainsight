@@ -491,7 +491,6 @@ if __name__ == "__main__":
     ncu_input_file = log_file_full_path + ".ncu-rep"
     nvbit_input_file = log_file_full_path + ".nvbit"
     # Dump the command to a file
-    # TODO: come up with more elaborate logging
     with open(log_file_full_path + ".exec_cmd.log", "w") as cmd_file:
         cmd_file.write(" ".join([args.program] + args.args))
     runner.run_ncu(args.dry_run)
@@ -530,7 +529,6 @@ if __name__ == "__main__":
     for kernel_id in range(len(ncu_range)):
         kernel_action = ncu_range.action_by_idx(kernel_id)
         unique_sector_counts = nvbit_results[kernel_id]
-        # TODO: this may result in too few kernels being processed
         if unique_sector_counts[0] == 0 and unique_sector_counts[1] == 0:
             # print(f"Kernel {kernel_id} has no L1 or L2 cache accesses. Skipping.")
             continue

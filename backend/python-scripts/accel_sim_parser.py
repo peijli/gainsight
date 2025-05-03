@@ -924,7 +924,6 @@ class SimulationParser:
         return {
             "Kernel ID": self.kernel_id,
             "Mangled Names": self.kernel_name,
-            # TODO: Look up unmangled names and function names
             "L1 Lifetime": l1_mean / 1e3,
             "L1 Lifetime Median": l1_median / 1e3,
             "L1 Lifetime 90%-tile": l1_90 / 1e3,
