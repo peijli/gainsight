@@ -4,7 +4,7 @@ from huggingface_hub import login
 from PIL import Image
 import torch, os
 
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 processor = AutoImageProcessor.from_pretrained("microsoft/resnet-50")
 model = AutoModelForImageClassification.from_pretrained("microsoft/resnet-50").to(device)

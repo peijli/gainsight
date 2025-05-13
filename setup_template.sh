@@ -18,9 +18,19 @@
 #
 # For development purposes, this script is used to set up the environment
 # for GainSight every time there is a new shell session.
+#
 # Dupliate this script to setup.sh and modify it as needed in case
 # environment variables are not set correctly.
 ########################################################################
+
+######################### SET ME #######################################
+# If you want to run workloads under workloads/mlperf-hugging-face,
+# Please set the following environment variable to your hugging face
+# access token before running this script.
+#
+# export HUGGINGFACE_TOKEN="hf_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+#
+#########################################################################
 
 # Get the current directory
 # define PROJECT_ROOT if it is not already defined

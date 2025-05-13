@@ -270,13 +270,13 @@ class AccelSimRunner:
             project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
 
         # Print kernelslist_g if it exists
-        if os.path.exists(self.kernelslist_g):
+        if os.path.exists(self.kernelslist_g) and not sample:
             print(f"Kernels list file already exists: {self.kernelslist_g}")
             with open(self.kernelslist_g, 'r') as f:
                 print(f.read())
 
         # Clear the traces directory
-        if os.path.exists(os.path.join(trace_path, 'stats.csv')):
+        if os.path.exists(os.path.join(trace_path, 'stats.csv')) and not sample:
             print(
                 f"Processed traces from {self.program} have already been generated and saved to {trace_path}")
             return trace_path

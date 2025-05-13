@@ -2,8 +2,9 @@
 from transformers import AutoTokenizer, AutoModelForMaskedLM
 from huggingface_hub import login
 import torch
+import os
 
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 tokenizer = AutoTokenizer.from_pretrained("google-bert/bert-base-uncased")
 model = AutoModelForMaskedLM.from_pretrained("google-bert/bert-base-uncased", use_safetensors=False).to(device)

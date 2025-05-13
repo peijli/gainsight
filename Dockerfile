@@ -139,6 +139,12 @@ FROM polybench AS final
 # Copy the rest of the code
 COPY . ${PROJECT_ROOT}
 WORKDIR ${PROJECT_ROOT}
+# Copy the setup script
+RUN cp ./setup_template.sh ./setup.sh
+# Setup script permissions
+RUN chmod 777 ./setup.sh
+RUN chmod 777 /tmp
+RUN chmod 777 /var/tmp
 
 # Example: Set default command
 CMD ["/bin/bash"]

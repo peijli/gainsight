@@ -3,8 +3,7 @@ from PIL import Image
 from transformers import MllamaForConditionalGeneration, AutoProcessor
 from huggingface_hub import login
 
-# Login to Hugging Face (consider using environment variables instead of hardcoded tokens)
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 # Check if CUDA is available
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Using device: {device}")

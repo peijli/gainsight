@@ -16,9 +16,9 @@
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from huggingface_hub import login
-import torch
+import torch, os
 
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 tokenizer = AutoTokenizer.from_pretrained("meta-llama/Llama-3.2-1B")
 model = AutoModelForCausalLM.from_pretrained("meta-llama/Llama-3.2-1B").to(device)

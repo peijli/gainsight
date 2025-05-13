@@ -16,10 +16,10 @@
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from huggingface_hub import login
-import torch
+import torch, os
 
 # Login to Hugging Face (consider using environment variables instead of hardcoded tokens)
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 
 # Set device
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

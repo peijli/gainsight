@@ -1,8 +1,8 @@
 from diffusers import DiffusionPipeline
 from huggingface_hub import login
-import torch
+import torch, os
 
-login(token='REDACTED_HF_TOKEN')
+login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 pipe = DiffusionPipeline.from_pretrained(
     "stabilityai/stable-diffusion-3.5-medium")
 
