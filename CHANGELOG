@@ -5,7 +5,7 @@
 - Deprecated access tokens in the Hugging Face workloads, users now have to use their own tokens as environment variable `HUGGINGFACE_TOKEN`.
 - Fixed issues in `accel_sim.py` when it mistakenly determines that trace files are present when they are not.
 - Bumped the version of the NVBit submodule to 1.7.4 -- the previous version 1.7 caused issues with folder permissions in Docker containers.
-- Updating documentation to reflect the above changes.
+- Updating documentation and setup scripts to reflect the above changes.
 
 ## [Version 1.0.0-rc.1](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-rc.1), May 3, 2025
 
