@@ -235,7 +235,8 @@ class AccelSimRunner:
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.log_file_name = f"{output_program_name}_{timestamp}"
         self.log_file_path = os.path.join(
-            os.getenv('PROJECT_ROOT', '.'), 'logs', output_program_name)
+            os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__)))), 'logs', output_program_name)
         os.makedirs(self.log_file_path, exist_ok=True)
 
         self.kernelslist_g = os.path.join(
@@ -265,7 +266,8 @@ class AccelSimRunner:
             FileNotFoundError: If the program executable is not found.
         """
         trace_path = os.path.join(self.log_file_path, 'traces')
-        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        project_root = os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__))))
         tracer_tool_path = os.getenv('TRACER_TOOLS', os.path.join(
             project_root, 'backend', 'accel-sim', 'util', 'tracer_nvbit', 'tracer_tool'))
 
@@ -348,7 +350,8 @@ class AccelSimRunner:
         """
         # Get and set the environment variables
         env = os.environ.copy()
-        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        project_root = os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__))))
         ld_library_path = env.get('LD_LIBRARY_PATH', '')
         accel_sim_root = os.path.join(
             project_root, 'backend', 'accel-sim', 'gpu-simulator')
@@ -535,7 +538,8 @@ class AccelSimRunner:
             self.log_file_path, f"{self.log_file_name}.sim.csv")
         run_parser(self.log_file_path, self.log_file_name, config_file)
 
-        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        project_root = os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__))))
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(
             frontend_path, 'gain_cell_frontend.py')
@@ -637,7 +641,9 @@ if __name__ == "__main__":
         cache_log_path = os.path.join(
             log_file_path, f"{log_file_name}.sim.csv")
         run_parser(log_file_path, log_file_name, config_file)
-        project_root = os.getenv('PROJECT_ROOT', '/gainsight')
+        # default project root is ../../../
+        project_root = os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__))))
         frontend_path = os.path.join(project_root, 'frontend')
         frontend_scripts_path = os.path.join(
             frontend_path, 'gain_cell_frontend.py')

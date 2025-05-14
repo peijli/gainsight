@@ -111,7 +111,8 @@ class NsightNVBitRunner:
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.log_file_name = f"{basename}_{timestamp}"
         self.log_file_path = os.path.join(
-            os.getenv('PROJECT_ROOT', '.'), 'logs', basename)
+            os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__)))), 'logs', basename)
         os.makedirs(self.log_file_path, exist_ok=True)
 
         # Print configuration summary
@@ -170,12 +171,18 @@ class NsightNVBitRunner:
             subprocess.CalledProcessError: If the NVBit execution fails (when dry_run=False).
         """
         nvbit_lib = os.path.join(
-            os.getenv('PROJECT_ROOT', '.'),
+            os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__)))),
             'backend', 'ncu-nvbit', 'ncu-nvbit.so')
         if not os.path.isfile(nvbit_lib):
             print("Compiling NVBit")
-            subprocess.run(['make', '-C',
-                            os.path.join(os.getenv('PROJECT_ROOT', '.'), 'backend', 'ncu-nvbit')])
+            subprocess.run([
+                'make', 
+                '-C',
+                os.path.join(os.getenv(
+                    'PROJECT_ROOT', os.path.dirname(
+                    os.path.dirname(os.path.dirname(__file__)))), 'backend', 'ncu-nvbit')
+                ])
         nvbit_output_file = os.path.join(
             self.log_file_path, f"{self.log_file_name}.nvbit")
         nvbit_env = os.environ.copy()
@@ -242,7 +249,8 @@ class NsightNVBitRunner:
             '--replay-mode', 'kernel',
             '--launch-count', '1000'
         ]
-        temp_dir = os.path.join(os.getenv('PROJECT_ROOT', '.'), '.tmp')
+        temp_dir = os.path.join(os.getenv('PROJECT_ROOT', os.path.dirname(
+            os.path.dirname(os.path.dirname(__file__)))), '.tmp')
         os.makedirs(temp_dir, exist_ok=True)
         ncu_env = os.environ.copy()
         ncu_env['TMPDIR'] = temp_dir

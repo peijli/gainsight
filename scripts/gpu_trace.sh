@@ -24,5 +24,8 @@ else
     echo "gainsight environment not found, activating lt-prof environment"
     conda activate lt-prof
 fi
+if [ -z "$PROJECT_ROOT" ]; then
+    PROJECT_ROOT=$(dirname $(dirname $(realpath $0)))
+fi
 echo "Running accel_sim.py with arguments: $args"
 source $PROJECT_ROOT/setup.sh && python3 $PROJECT_ROOT/backend/python-scripts/accel_sim.py --trace-only --sample $args
