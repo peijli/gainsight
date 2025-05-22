@@ -221,9 +221,11 @@ def read_cache_log(log_file_path: str, basename: str = None):
     current_index = -1
     for line in lines:
         if "launching kernel name" in line:
-            m = re.search(r"launching kernel name: (\S+) uid: (\d+)", line)
-            if m:
-                current_index += 1
+            kernel_name = line.split("launching kernel name: ")[1].split("uid:")[0].strip()
+            kernel_id = int(line.split("uid: ")[1].split("cuda_stream_id:")[0])
+            print(f"Found kernel: {kernel_name} (ID: {kernel_id})")
+            current_index += 1
+            continue
 
         find_and_append(kernels, current_index, "gpu_sim_cycle", line, int)
         find_and_append(kernels, current_index, "gpu_tot_sim_cycle", line, int)
@@ -1044,9 +1046,6 @@ def run_parser(log_file_path: str, log_file_base: str, config_file_path: str):
 
     for kernel in groups:
         kernel_id = kernel["kernel_id"]
-        if kernel_id == 991:
-            print("Skipping kernel ID 991")
-            continue
         kernel_name = kernel_names.get(kernel_id, kernel["kernel_name"])
         print(
             f"Processing kernel {kernel_name} (ID: {kernel_id}) with {len(kernel['lines'])} lines.")
