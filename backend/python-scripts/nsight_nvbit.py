@@ -242,7 +242,8 @@ class NsightNVBitRunner:
             '--export', ncu_output_file
         ]
         ncu_args = [
-            '--config-file', 'off',
+            # Uncomment config lines if using Nsight Compute 2025.1.0
+            '--config-file', 'off', 
             '--force-overwrite',
             '--clock-control', 'none',
             '--rename-kernels', 'off',

@@ -33,7 +33,11 @@ def import_ncu_report():
         ImportError: If the `ncu_report` module cannot be found.
     """
     # Docker NCU import path
-    docker_ncu_python = "/opt/nvidia/nsight-compute/2025.1.0/extras/python"
+    # get NCU version from NCU_VERSION environment variable
+    ncu_version = os.environ.get('NCU_VERSION', '2024.2.0')
+    # docker_ncu_python = "/opt/nvidia/nsight-compute/2025.1.0/extras/python"
+    docker_ncu_python = os.path.join("/opt", "nvidia", "nsight-compute",
+                                        ncu_version, "extras", "python")
     docker_ncu_report_path = os.path.join(docker_ncu_python, "ncu_report.py")
 
     # Server NCU import path
