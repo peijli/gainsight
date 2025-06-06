@@ -25,7 +25,7 @@ ARG SSH_PRIVATE_KEY
 ARG CI_BUILD="false"
 
 # Install essential packages and update repositories
-RUN apt-get update && apt-get -y upgrade
+RUN apt-get update
 # Pacific Time used as default timezone, change as needed
 RUN ln -fs /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
 RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends apt-utils software-properties-common
