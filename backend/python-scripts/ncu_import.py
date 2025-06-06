@@ -34,7 +34,7 @@ def import_ncu_report():
     """
     # Docker NCU import path
     # get NCU version from NCU_VERSION environment variable
-    ncu_version = os.environ.get('NCU_VERSION', '2024.2.0')
+    ncu_version = os.environ.get('NCU_VERSION', '2024.3.2')
     # docker_ncu_python = "/opt/nvidia/nsight-compute/2025.1.0/extras/python"
     docker_ncu_python = os.path.join("/opt", "nvidia", "nsight-compute",
                                         ncu_version, "extras", "python")

@@ -37,7 +37,7 @@ You can find more information about the Docker image in the [Container Registry]
 
 ```bash
 docker pull scr.svc.stanford.edu/tambe-lab/gainsight:latest
-docker run --gpus all -it --rm scr.svc.stanford.edu/tambe-lab/gainsight:latest
+docker run --gpus all -it --rm --cap-add=SYS_ADMIN scr.svc.stanford.edu/tambe-lab/gainsight:latest
 ```
 
 You can then run a sample CUDA program using the GPU simulator backend by running the following command within the Docker container:
