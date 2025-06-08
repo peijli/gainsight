@@ -25,13 +25,14 @@ ARG SSH_PRIVATE_KEY
 ARG CI_BUILD="false"
 
 # Install essential packages and update repositories
-RUN apt-get update
+RUN apt-get update && apt-get upgrade
 # Pacific Time used as default timezone, change as needed
 RUN ln -fs /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
 RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends apt-utils software-properties-common
 
 # Install other build tools
 ENV NCU_VERSION=2024.3.2
+RUN apt-get clean && apt-get update
 RUN apt-get -y install git openssh-client wget build-essential g++ vim \
     cmake xutils-dev bison zlib1g-dev flex libglu1-mesa-dev libssl-dev \
     libxml2-dev libboost-all-dev libxml2-dev freeglut3-dev libxmu-dev \
