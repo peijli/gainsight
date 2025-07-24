@@ -34,7 +34,7 @@ def get_freq_retention(gc_list_path: str = None) -> dict:
     if gc_list_path is None:
         gc_list_path = os.path.join(
             os.path.dirname(__file__), "simple_gc_list.json")
-    
+
     freq_retention_dict = None
     with open(gc_list_path, "r") as f:
         freq_retention_dict = json.load(f)
@@ -63,7 +63,7 @@ def get_freq_retention(gc_list_path: str = None) -> dict:
         "hybrid_retention": hybrid_retention,
         "oxide_retention": oxide_retention
     }
-    
+
 def get_area_power(area_power_dict_path: str = None) -> tuple:
     """Load area and power dictionaries from JSON file.
 
@@ -139,7 +139,7 @@ def process_workload(full_path: str) -> dict:
     """
     freq_retention_dict = get_freq_retention()
     gain_cell_size, gain_cell_power = get_area_power()
-    
+
     # Cell 2: import data
     workload_name = os.path.basename(full_path)
     workload_name_split = workload_name.split("_")
@@ -150,7 +150,7 @@ def process_workload(full_path: str) -> dict:
     layers = [d for d in os.listdir(full_path) if os.path.isdir(
         os.path.join(full_path, d))]
     layers.sort()
-        
+
     print(f"Loading data from {len(layers)} layers")
     aggregate_data = {
         layer: pd.read_csv(os.path.join(
@@ -164,7 +164,7 @@ def process_workload(full_path: str) -> dict:
         for layer in layers
     }
     print(f"Loaded data from {len(layers)} layers")
-    
+
     # Cell 3: process data
     # Add the layer name to both aggregate and detail dataframes as a new column
     # TODO: frquency adjustments, right now assumed to be 1GHz
@@ -195,7 +195,7 @@ def process_workload(full_path: str) -> dict:
                 if col not in ['kernel_id', 'layer']]]
         detail_data[layer]['lifetime_ns'] = detail_data[layer]['lifetime_cycles']
     print(f"Processed data from {len(layers)} layers")
-        
+
     # Cell 4
     # Concatenate all aggregate dataframes into one
     # Put layer_name as the first column
@@ -253,16 +253,18 @@ def process_workload(full_path: str) -> dict:
     #         freq_retention_dict["write_freq"] >= write_freq_max)[0][0]
         gc_retention = {
             "silicon": 1,
+            "edram": 204.8,
             "hybrid": freq_retention_dict["hybrid_retention"][write_freq_index],
             "oxide": freq_retention_dict["oxide_retention"][write_freq_index],
         }
-    
+
         # Cell 8
         # analyze refresh
         refreshes = {
             "silicon": 0,
             "hybrid": 0,
             "oxide": 0,
+            "edram": 0,
         }
         for device, i in zip(gc_retention.keys(), range(len(gc_retention))):
             if key == "all":
@@ -275,9 +277,9 @@ def process_workload(full_path: str) -> dict:
             refreshes[device] += refresh
         refresh_dict[key] = refreshes
     print(f"Finished calculating refreshes")
-        
+
     # Cell 9
-    # analyze area  
+    # analyze area
     try:
         unique_addresses = aggregate_data_combined["unique addresses"].to_numpy()
         bit_size = np.max(unique_addresses) * 8
@@ -297,15 +299,15 @@ def process_workload(full_path: str) -> dict:
             "ofmap": area,
             "filter": area,
         }
-        
+
         for key, value in bit_size_dict.items():
             for i, cell in enumerate(gain_cell_size.keys()):
                 area_dict[key][i] = gain_cell_size[cell] * value
-            
-        area_keys = ["sram", "silicon", "hybrid",
+
+        area_keys = ["sram", "silicon", "hybrid", "edram",
                      "planar_oxide", "stacked_oxide"]
         area = {key: area[i] for key, i in zip(area_keys, range(len(area_keys)))}
-        
+
         area_dict = {
             subdivision: {
                 key: area_dict[subdivision][i]
@@ -336,14 +338,14 @@ def process_workload(full_path: str) -> dict:
             "ofmap": np.sum(aggregate_data_combined[aggregate_data_combined["subdivision"] == "ofmap"]["num reads"].to_numpy()),
             "filter": np.sum(aggregate_data_combined[aggregate_data_combined["subdivision"] == "filter"]["num reads"].to_numpy()),
         }
-        
+
         energy_dict = {
             "all": {},
             "ifmap": {},
             "ofmap": {},
             "filter": {},
         }
-        
+
         for key, total_writes, total_reads in zip(write_dict.keys(), write_dict.values(), read_dict.values()):
             energy = {}
             energy["sram"] = (total_writes + total_reads) * gain_cell_power["sram"] * 8
@@ -353,8 +355,11 @@ def process_workload(full_path: str) -> dict:
             energy["hybrid"] = \
                 (total_writes + total_reads + refreshes["hybrid"]) * \
                 gain_cell_power["hybrid"] * 8
+            energy["edram"] = \
+                (total_writes + total_reads * 2 + refreshes["edram"]) * \
+                gain_cell_power["edram"] * 8
             energy_dict[key] = energy
-            
+
         print("Finished calculating energy")
     except Exception as e:
         print(f"Error calculating energy: {e}")
@@ -373,7 +378,7 @@ def process_workload(full_path: str) -> dict:
         "Area": area_dict,
         "Energy": energy_dict,
     })
-    
+
     # Dump to JSON
     output_path = os.path.join(
         scale_sim_output_dir, f"{workload_name}_{workload_size}.frontend_{dataflow}.json")
