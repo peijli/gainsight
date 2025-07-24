@@ -16,5 +16,9 @@
     },
     "stacked_oxide": {
         "area": 0.0209
-    } 
+    },
+    "edram": {
+        "area": 0.0157,
+        "power": 7.8125
+    }
 }

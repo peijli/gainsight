@@ -134,6 +134,7 @@ class GainCellFrontend:
         self._import_gc_dict(freq_retention_dict_path)
         self.silicon_ret_16nm = 77  # from Giterman
         self.silicon_ret_5nm = 1  # from Shuhan
+        self.edram_ret = 204.8  # from TSMC
         self.SM_COUNT = 114 # number of SMs in the H100 GPU
 
         # Read in the area and power dictionary
@@ -366,12 +367,14 @@ class GainCellFrontend:
         self.l1_gc_retention = {
             "5nm Silicon": self.silicon_ret_5nm,
             "16nm Silicon": self.silicon_ret_16nm,
+            "eDRAM": self.edram_ret,
             "Hybrid": self.freq_retention_dict["hybrid_retention"][l1_write_freq_index],
             "Oxide": self.freq_retention_dict["oxide_retention"][l1_write_freq_index],
         }
         self.l2_gc_retention = {
             "5nm Silicon": self.silicon_ret_5nm,
             "16nm Silicon": self.silicon_ret_16nm,
+            "eDRAM": self.edram_ret,
             "Hybrid": self.freq_retention_dict["hybrid_retention"][l2_write_freq_index],
             "Oxide": self.freq_retention_dict["oxide_retention"][l2_write_freq_index],
         }
@@ -509,25 +512,18 @@ class GainCellFrontend:
         for cell, refreshes in zip(self.l2_gc_retention.keys(), self.l2_refreshes):
             l2_refreshes_dict[cell] = refreshes
 
-        self.l1_power = {
-            "sram": 0.0,
-            "silicon": 0.0,
-            "hybrid": 0.0,
-        }
+        # Initialize power dictionaries
+        self.device_keys = ["sram", "silicon", "hybrid", "edram"]
+        self.l1_power = { key: 0.0 for key in self.device_keys }
+        self.l2_power = { key: 0.0 for key in self.device_keys }
 
-        self.l2_power = {
-            "sram": 0.0,
-            "silicon": 0.0,
-            "hybrid": 0.0,
-        }
-
-        # Calculate SRAM power
+        # Calculate SRAM active energy
         self.l1_power["sram"] = (l1_total_reads + l1_total_writes) * \
             self.gain_cell_power["sram"] * block_size * 8
         self.l2_power["sram"] = (l2_total_reads + l2_total_writes) * \
             self.gain_cell_power["sram"] * block_size * 8
 
-        # Calculate silicon power
+        # Calculate silicon active energy
         self.l1_power["silicon"] = \
             (l1_total_reads + l1_total_writes +
                 2 * l1_refreshes_dict["5nm Silicon"]) * \
@@ -537,7 +533,7 @@ class GainCellFrontend:
                 2 * l2_refreshes_dict["5nm Silicon"]) * \
             self.gain_cell_power["silicon"] * block_size * 8
 
-        # Calculate hybrid power
+        # Calculate hybrid active energy
         self.l1_power["hybrid"] = \
             (l1_total_reads + l1_total_writes +
                 2 * l1_refreshes_dict["Hybrid"]) * \
@@ -546,6 +542,17 @@ class GainCellFrontend:
             (l2_total_reads + l2_total_writes +
                 2 * l2_refreshes_dict["Hybrid"]) * \
             self.gain_cell_power["hybrid"] * block_size * 8
+
+        # Calculate eDRAM active energy
+        # eDRAM has destructive reads, so read has to be followed by a refresh
+        self.l1_power["edram"] = \
+            (l1_total_reads * 2 + l1_total_writes +
+                2 * l1_refreshes_dict["edram"]) * \
+            self.gain_cell_power["edram"] * block_size * 8
+        self.l2_power["edram"] = \
+            (l2_total_reads * 2 + l2_total_writes +
+                2 * l2_refreshes_dict["edram"]) * \
+            self.gain_cell_power["edram"] * block_size * 8
 
         # Print out the results in uJ
         print(f"L1 cache energy for each gain cell device:")
@@ -663,7 +670,7 @@ if __name__ == "__main__":
         args.area_power_dict_path = os.path.join(
             project_root, "frontend/area_power.json")
         print(f"Using default area and power dictionary at {args.area_power_dict_path}")
-        
+
     # Print the arguments
     print(f"Profile results path: {args.profile_results_path}")
     print(f"Simulation: {args.simulation}")
@@ -672,7 +679,7 @@ if __name__ == "__main__":
     print(f"Gain cell frequency retention dictionary path: {args.freq_retention_dict_path}")
     print(f"Gain cell area and power dictionary path: {args.area_power_dict_path}")
     print(f"Output path: {args.output_path}")
-    
+
 
     generate = GainCellFrontend(
         profile_results_path=args.profile_results_path,

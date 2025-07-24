@@ -45,7 +45,7 @@ WORKDIR /opt
 ADD https://repo.anaconda.com/miniconda/Miniconda3-py38_23.11.0-2-Linux-x86_64.sh Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
 RUN bash Miniconda3-py38_23.11.0-2-Linux-x86_64.sh -b -p /opt/anaconda3
 RUN rm Miniconda3-py38_23.11.0-2-Linux-x86_64.sh
-ENV PATH=/opt/anaconda3/bin:$PATH
+ENV PATH=/opt/anaconda3/bin:/opt/nvidia/nsight-compute/${NCU_VERSION}:$PATH
 RUN /opt/anaconda3/bin/conda init bash
 
 # Set common environment variables
