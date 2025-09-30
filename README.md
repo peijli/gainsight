@@ -69,13 +69,14 @@ This section provides a brief overview of the project file structure; with each 
 The root directory contains the following files:
 
 - `README.md`: This file. `logo.png` and `org.png` are image assets used in in this file.
+- `Updates.md`: A file containing a description of the latest updated features in the project that are still work in progress, not deployed in the Docker image, and not yet documented in the wiki.
 - Other essential documentation:
     - `LICENSE`: The license file for the project.
     - `CHANGELOG`: The changelog file for the project.
     - `CONTRIBUTING`: The contributing guidelines for the project.
 - `setup_template.sh`: A template script used to set up the project environment. Duplicate this file to `setup.sh` and modify it to set up your environment.
 - `requirements.txt`: The Python package requirements for the project.
-- `Dockerfile`: The Dockerfile used to build the Docker image for the project. 
+- `Dockerfile`: The Dockerfile used to build the Docker image for the project.
     - The file `.dockerignore` is used to exclude files from the Docker image.
     - The file `.gitlab-ci.yml` is used for GitLab CI/CD in relation to the Docker image.
 - Other auxiliary Git files:
@@ -106,7 +107,7 @@ The `workloads` directory contains the source code for various workloads that ca
 Currently supported workloads include:
 
 - `polybenchGpu`: A set of CUDA kernels from the Polybench benchmark suite. Run each benchmark binary under the `workloads/polybenchGpu/bin` directory.
-- `mlperf-hugging-face`: A set of models hosted on Hugging Face's Model Hub that are used in the MLPerf Inference benchmark suite. Run each individual model using their associated Python scripts: `python3 <model_name>.py`. 
+- `mlperf-hugging-face`: A set of models hosted on Hugging Face's Model Hub that are used in the MLPerf Inference benchmark suite. Run each individual model using their associated Python scripts: `python3 <model_name>.py`.
 
 ### Other Directories
 
@@ -125,13 +126,13 @@ In order to cite this work, please use the following BibTeX entry:
 
 ```bibtex
 @misc{gainsight,
-    title={GainSight: Application-Guided Profiling for Composing Heterogeneous On-Chip Memories in AI Hardware Accelerators}, 
+    title={GainSight: Application-Guided Profiling for Composing Heterogeneous On-Chip Memories in AI Hardware Accelerators},
     author={Peijing Li and Matthew Hung and Yiming Tan and Konstantin Hoßfeld and Jake Cheng Jiajun and Shuhan Liu and Lixian Yan and Xinxin Wang and H. -S. Philip Wong and Thierry Tambe},
     year={2025},
     eprint={2504.14866},
     archivePrefix={arXiv},
     primaryClass={cs.AR},
-    url={https://doi.org/10.48550/arXiv.2504.14866}, 
+    url={https://doi.org/10.48550/arXiv.2504.14866},
 }
 ```
 

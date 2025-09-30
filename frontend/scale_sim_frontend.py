@@ -194,7 +194,8 @@ def process_workload(full_path: str) -> dict:
             [col for col in detail_data[layer].columns \
                 if col not in ['kernel_id', 'layer']]]
         detail_data[layer]['lifetime_ns'] = detail_data[layer]['lifetime_cycles']
-    print(f"Processed data from {len(layers)} layers")
+    print(f"Processed data from {len(layers)} layers, total {sum([len(aggregate_data[layer]) for layer in layers])} aggregate rows and {sum([len(detail_data[layer]) for layer in layers])} detail rows")
+    # exit(0)
 
     # Cell 4
     # Concatenate all aggregate dataframes into one
@@ -213,18 +214,17 @@ def process_workload(full_path: str) -> dict:
     # if len(detail_data_combined) < 200000000:
     # detail_data_combined.to_csv(os.path.join(
     #     scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail.csv"), index=False)
-    import dask.dataframe as dd
     # Convert to dask dataframe
     # Only keep the rows with indices divisible by 20
-    detail_data_combined = detail_data_combined[detail_data_combined.index % 20 == 0]
-    dask_df = dd.from_pandas(detail_data_combined, npartitions=os.cpu_count())
-    # Write to CSV in parallel
-    dask_df.to_csv(os.path.join(
-        scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail_*.csv"),
-        index=False)
-    # else:
-    #     print("Warning: detail data is too large to write to CSV")
-    print(f"Written concatenated data to {scale_sim_output_dir}")
+    # print dimension of detailedata_combined
+    print(f"Concatenated aggregate data to {len(detail_data_combined)} rows")
+    # print(detail_data_combined.columns.tolist())
+    # print largest lifetime_ns
+    # print(f"Largest lifetime_ns: {detail_data_combined['lifetime_ns'].max()}")
+    # detail_data_combined.to_csv(os.path.join(
+    #     scale_sim_output_dir, f"{workload_name}_{workload_size}.sim_{dataflow}_detail.csv"), index=False)
+    # # print row headers
+    # print(f"Written concatenated data to {scale_sim_output_dir}")
 
     # Cell 7
     # write_freq_max = aggregate_data_combined["write freq"].max()
@@ -272,11 +272,12 @@ def process_workload(full_path: str) -> dict:
             else:
                 lifetime = detail_data_combined[detail_data_combined["subdivision"] == key]["lifetime_cycles"].to_numpy() / 1e3
             refresh = np.sum(np.floor(lifetime / gc_retention[device]))
-            # print(
-                # f"Device: {device}, Lifetime: {lifetime}, Refresh: {refresh}")
+            if key == "all":
+                print(f"lifetime counts: {len(lifetime)}, max lifetime: {np.max(lifetime)}")
+                print(f"Device: {device}, Lifetime: {lifetime}, Refresh: {refresh}")
             refreshes[device] += refresh
         refresh_dict[key] = refreshes
-    print(f"Finished calculating refreshes")
+    print("Finished calculating refreshes")
 
     # Cell 9
     # analyze area
@@ -304,8 +305,8 @@ def process_workload(full_path: str) -> dict:
             for i, cell in enumerate(gain_cell_size.keys()):
                 area_dict[key][i] = gain_cell_size[cell] * value
 
-        area_keys = ["sram", "silicon", "hybrid", "edram",
-                     "planar_oxide", "stacked_oxide"]
+        area_keys = ["sram", "silicon", "hybrid",
+                     "planar_oxide", "stacked_oxide", "edram"]
         area = {key: area[i] for key, i in zip(area_keys, range(len(area_keys)))}
 
         area_dict = {

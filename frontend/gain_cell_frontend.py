@@ -31,11 +31,8 @@ import json
 import os
 from datetime import datetime
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
-
 
 def _convert_to_json_serializable(obj: object) -> object:
     """Convert NumPy types to native Python types for JSON serialization.
@@ -243,17 +240,27 @@ class GainCellFrontend:
             if not cluster_path:
                 # Get the cluster data
                 cluster_dir = os.path.join(dir_name, "traces", "clusters.csv")
+                print(f"Attempting to read cluster data from {cluster_dir}")
                 self.cluster_df = pd.read_csv(cluster_dir)
             else:
                 # Get the cluster data
+                print(f"Attempting to read cluster data from {cluster_path}")
                 self.cluster_df = pd.read_csv(cluster_path)
             assert self.cluster_df is not None, "Cluster data is None"
             self.kernel_df["Kernel Count"] = np.nan
+            # print unique values of self.kernel_df["Kernel ID"]
+            # print(f"Unique Kernel IDs: {self.kernel_df['Kernel ID'].unique()}")
+            # print unique values of self.cluster_df["Centroid Kernel ID"]
+            # print(f"Unique Centroid Kernel IDs: {self.cluster_df['Centroid Kernel ID'].unique()}")
             for i in range(len(self.kernel_df)):
                 kernel_id = self.kernel_df["Kernel ID"][i]
-                self.kernel_df.loc[i, "Kernel Count"] = \
-                    self.cluster_df[self.cluster_df["Centroid Kernel ID"]
-                                    == kernel_id]["Kernel Count"].values[0]
+                if kernel_id in self.cluster_df["Centroid Kernel ID"].values:
+                    self.kernel_df.loc[i, "Kernel Count"] = \
+                        self.cluster_df[self.cluster_df["Centroid Kernel ID"]
+                                        == kernel_id]["Kernel Count"].values[0]
+                else:
+                    print(f"Warning: Kernel ID {kernel_id} not found in cluster data.")
+                    self.kernel_df.loc[i, "Kernel Count"] = 1
         else:
             self.kernel_df["Kernel Count"] = np.ones(len(self.kernel_df))
             # Dummy values for cluster_df
@@ -314,12 +321,20 @@ class GainCellFrontend:
         # Matching entries have the same value in l1_lifetimes_by_kernel and cluster_df["Centroid Kernel ID"]
         # Multiply by kernel count
         for kernel_id in l1_lifetimes_by_kernel.index:
-            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"]
-                                           == kernel_id]["Kernel Count"].values[0]
+            if kernel_id not in self.cluster_df["Centroid Kernel ID"].values:
+                print(f"Warning: Kernel ID {kernel_id} not found in cluster data.")
+                kernel_count = 1
+            else:
+                kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"]
+                                               == kernel_id]["Kernel Count"].values[0]
             l1_lifetimes_by_kernel[kernel_id] *= kernel_count
         for kernel_id in l2_lifetimes_by_kernel.index:
-            kernel_count = self.cluster_df[self.cluster_df["Centroid Kernel ID"]
-                                           == kernel_id]["Kernel Count"].values[0]
+            if kernel_id not in self.cluster_df["Centroid Kernel ID"].values:
+                print(f"Warning: Kernel ID {kernel_id} not found in cluster data.")
+                kernel_count = 1
+            else:
+                kernel_count = self.cluster_df[
+                    self.cluster_df["Centroid Kernel ID"] == kernel_id]["Kernel Count"].values[0]
             l2_lifetimes_by_kernel[kernel_id] *= kernel_count
         self.l1_lifetimes_weighted = np.sum(l1_lifetimes_by_kernel)
         self.l2_lifetimes_weighted = np.sum(l2_lifetimes_by_kernel)
@@ -378,7 +393,6 @@ class GainCellFrontend:
             "Hybrid": self.freq_retention_dict["hybrid_retention"][l2_write_freq_index],
             "Oxide": self.freq_retention_dict["oxide_retention"][l2_write_freq_index],
         }
-        # TODO: What command line outputs should be printed?
 
     def analyze_refresh(self) -> None:
         """Analyze refresh requirements for gain cell technologies.
@@ -414,7 +428,7 @@ class GainCellFrontend:
                     np.floor(l2_lifetime / self.l2_gc_retention[l2_key]))
                 # update the L1 and L2 refreshes for the gain cell device
                 self.l1_refreshes[i] += l1_refreshes * \
-                    self.kernel_df["Kernel Count"][j] * self.SM_COUNT
+                    self.kernel_df["Kernel Count"][j]
                 self.l2_refreshes[i] += l2_refreshes * \
                     self.kernel_df["Kernel Count"][j]
 
@@ -447,7 +461,7 @@ class GainCellFrontend:
         l2_unique_addresses = self.kernel_df["L2 Unique Addresses"].to_numpy()
 
         # Number of bits for L1 and L2 caches
-        l1_bits = np.max(l1_unique_addresses) * block_size * 8
+        l1_bits = np.max(l1_unique_addresses) * block_size * 8 / self.SM_COUNT
         l2_bits = np.max(l2_unique_addresses) * block_size * 8
         # Round to the nearest power of 2
         l1_rounded = (2 ** np.ceil(np.log2(l1_bits)))
@@ -504,6 +518,10 @@ class GainCellFrontend:
             self.kernel_df["Kernel Count"][i]
             for i in range(len(self.kernel_df))
         ])
+        self.l1_read_count = l1_total_reads
+        self.l2_read_count = l2_total_reads
+        self.l1_write_count = l1_total_writes
+        self.l2_write_count = l2_total_writes
 
         # Get the number of refreshes needed for L1 and L2 caches
         l1_refreshes_dict, l2_refreshes_dict = {}, {}
@@ -547,11 +565,11 @@ class GainCellFrontend:
         # eDRAM has destructive reads, so read has to be followed by a refresh
         self.l1_power["edram"] = \
             (l1_total_reads * 2 + l1_total_writes +
-                2 * l1_refreshes_dict["edram"]) * \
+                2 * l1_refreshes_dict["eDRAM"]) * \
             self.gain_cell_power["edram"] * block_size * 8
         self.l2_power["edram"] = \
             (l2_total_reads * 2 + l2_total_writes +
-                2 * l2_refreshes_dict["edram"]) * \
+                2 * l2_refreshes_dict["eDRAM"]) * \
             self.gain_cell_power["edram"] * block_size * 8
 
         # Print out the results in uJ
@@ -589,6 +607,10 @@ class GainCellFrontend:
             "Time": self.time,
             "L1 Lifetime Count": self.l1_lifetimes_weighted,
             "L2 Lifetime Count": self.l2_lifetimes_weighted,
+            "L1 Read Count": self.l1_read_count,
+            "L2 Read Count": self.l2_read_count,
+            "L1 Write Count": self.l1_write_count,
+            "L2 Write Count": self.l2_write_count,
             "L1 Write Frequency": self.l1_write_freq,
             "L2 Write Frequency": self.l2_write_freq,
             "L1 Refreshes": l1_refreshes_dict,
