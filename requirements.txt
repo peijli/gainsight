@@ -1,3 +1,6 @@
+# Used by the Dockerfile's conda environment. For manual installs, prefer uv with
+# pyproject.toml and uv.lock in this directory (`uv sync`), which also cover the
+# submodules' Python dependencies.
 # Install Pytorch with pip3 install torch torchdata torchtext torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
 
 scipy==1.11.2

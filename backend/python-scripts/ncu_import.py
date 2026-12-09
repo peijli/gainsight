@@ -20,8 +20,8 @@ import sys
 def import_ncu_report():
     """Import and return the NCU report module.
 
-    Attempts to locate and import the `ncu_report` module from known
-    locations (Docker container or local Conda environment).
+    Attempts to import the `ncu_report` module from `PYTHONPATH` first, then
+    from known locations (Docker container or local Conda environment).
 
     Args:
         None
@@ -32,6 +32,14 @@ def import_ncu_report():
     Raises:
         ImportError: If the `ncu_report` module cannot be found.
     """
+    # Use ncu_report directly if it is already importable, e.g. because
+    # <nsight-compute>/extras/python is on PYTHONPATH (needed with uv's .venv)
+    try:
+        import ncu_report  # type: ignore
+        return ncu_report
+    except ImportError:
+        pass
+
     # Docker NCU import path
     # get NCU version from NCU_VERSION environment variable
     ncu_version = os.environ.get('NCU_VERSION', '2024.3.2')
@@ -42,7 +50,7 @@ def import_ncu_report():
 
     # Server NCU import path
     # Get the CONDA_PREFIX environment variable
-    conda_prefix = os.environ.get('CONDA_PREFIX')
+    conda_prefix = os.environ.get('CONDA_PREFIX', '')
     local_ncu = os.path.join(conda_prefix, 'nsight-compute',
                              '2022.3.0', 'extras', 'python')
     local_ncu_report_path = os.path.join(local_ncu, "ncu_report.py")

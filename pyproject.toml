@@ -1,0 +1,112 @@
+# uv project file for GainSight and its Python-using submodules.
+#
+# One environment covers:
+#   - GainSight itself (frontend/, backend/python-scripts/, notebook/, workloads/)
+#   - backend/accel-sim (util/ scripts; replaces backend/accel-sim/requirements.txt)
+#   - backend/accel-sim/gpu-simulator/gpgpu-sim (AerialVision)
+#   - backend/scalesim (python/ scripts plus the GainSight fork of SCALE-Sim v2,
+#     installed in editable mode from backend/scalesim/scale-sim-v2)
+# lib/nvbit_release, lib/pybind11 and workloads/polybenchGpu need no Python packages.
+#
+# Usage (from the repository root, with submodules checked out):
+#   uv sync                       # everything, matching the Docker image
+#   uv sync --no-default-groups   # analysis only: no PyTorch, notebooks or workload extras
+#   source .venv/bin/activate     # or prefix commands with `uv run`
+#
+# Not installable from PyPI, so not listed here:
+#   - ncu_report (Nsight Compute Python API): add
+#     <nsight-compute-install>/extras/python to PYTHONPATH (setup_template.sh does this).
+#   - The CUDA toolkit, cuDNN and Nsight Compute themselves.
+#   - tacotron2 and tensorrtserver, imported only by the legacy notebook/notebook.ipynb.
+# torchtext and torchdata (installed by the Dockerfile) are left out: nothing here imports
+# them, and their final releases pin torch 2.3, which transformers 4.50+ refuses to use for
+# loading .bin checkpoints (e.g. use_safetensors=False in the BERT workload).
+
+[project]
+name = "gainsight"
+version = "1.0.0"
+description = "GainSight: profile-guided design for heterogeneous on-chip memories in AI accelerators"
+readme = "README.md"
+license = "Apache-2.0"
+# numpy 1.26.4, scipy 1.11.2 and pandas 2.1.4 (pinned below to match the published results)
+# have no wheels for Python 3.13 and later; the Docker image also uses Python 3.12.
+requires-python = "==3.12.*"
+dependencies = [
+    # Pinned as in requirements.txt
+    "numpy==1.26.4",
+    "scipy==1.11.2",
+    "pandas==2.1.4",
+    # GainSight frontend, backend/python-scripts and notebooks
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    # backend/accel-sim/util (job launching, stats collection, plotting)
+    "pyyaml",
+    "psutil",
+    # util/plotting/plot-correlation.py still configures Orca and exports figures
+    # with kaleido 0.x, both of which plotly 6 / kaleido 1 dropped or changed.
+    "plotly>=5,<6",
+    "kaleido==0.2.1",
+    # backend/scalesim: GainSight's fork of SCALE-Sim v2 (keeps memory traces),
+    # its own dependencies come from scale-sim-v2/setup.py
+    "scalesim",
+    "tqdm",
+    "absl-py",
+    # gpgpu-sim AerialVision (also needs a Python with tkinter; uv's managed Pythons have it)
+    "pmw",
+    "ply",
+]
+
+[dependency-groups]
+# PyTorch and Hugging Face workloads (workloads/mlperf-hugging-face, notebook/llama_playground.ipynb)
+workloads = [
+    "torch",
+    "torchvision",
+    "torchaudio",
+    # The workloads were written against transformers 4.x (torch_dtype=, TRANSFORMERS_CACHE)
+    "transformers<5",
+    # needed for device_map= in llama-3.2-11b-vision.py
+    "accelerate",
+    "optimum",
+    "diffusers",
+    "huggingface-hub",
+    "pillow",
+]
+# Jupyter notebooks under notebook/
+notebook = [
+    "jupyterlab",
+    "ipykernel",
+    "ipywidgets",
+    "librosa",
+]
+# Packages from requirements.txt that nothing in this repository imports; they serve the
+# optional pytorch/examples workloads described in the wiki's Installation page.
+pytorch-examples = [
+    "gym",
+    "pygame",
+    "lmdb",
+    "portalocker",
+    "spacy",
+    "requests",
+    "six",
+    "cython",
+    "setuptools",
+]
+
+[tool.uv]
+# The repository root is a collection of scripts, not an installable package.
+package = false
+default-groups = "all"
+# GainSight only runs on x86_64 Linux with an NVIDIA GPU (CUDA 11.8 wheels below).
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+scalesim = { path = "backend/scalesim/scale-sim-v2", editable = true }
+torch = { index = "pytorch-cu118" }
+torchvision = { index = "pytorch-cu118" }
+torchaudio = { index = "pytorch-cu118" }
+
+[[tool.uv.index]]
+name = "pytorch-cu118"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true

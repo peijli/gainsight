@@ -39,19 +39,30 @@ if [ -z "$PROJECT_ROOT" ]; then
 fi
 echo "PROJECT_ROOT: $PROJECT_ROOT"
 
-# Load conda, assuming it is already installed
-# Try to activate environment named gainsight first
-# If gainsight is not found, activate lt-prof
-if conda activate gainsight; then
-    echo "Activated gainsight environment"
+# Activate the Python environment.
+# Prefer the uv environment at $PROJECT_ROOT/.venv (created by `uv sync`, see pyproject.toml);
+# otherwise fall back to a conda environment named gainsight (or lt-prof).
+if [ -f "$PROJECT_ROOT/.venv/bin/activate" ]; then
+    source "$PROJECT_ROOT/.venv/bin/activate"
+    ENV_PREFIX=$VIRTUAL_ENV
+    echo "Activated uv environment at $ENV_PREFIX"
 else
-    echo "gainsight environment not found, activating lt-prof environment"
-    conda activate lt-prof
-fi
-# Check if conda is activated
-if [ -z "$CONDA_PREFIX" ]; then
-    echo "Conda environment is not activated. Please activate a conda environment."
-    exit 1
+    # Load conda, assuming it is already installed
+    # Try to activate environment named gainsight first
+    # If gainsight is not found, activate lt-prof
+    if conda activate gainsight; then
+        echo "Activated gainsight environment"
+    else
+        echo "gainsight environment not found, activating lt-prof environment"
+        conda activate lt-prof
+    fi
+    # Check if conda is activated
+    if [ -z "$CONDA_PREFIX" ]; then
+        echo "Neither a uv environment ($PROJECT_ROOT/.venv) nor a conda environment is active."
+        echo "Run 'uv sync' in $PROJECT_ROOT or activate a conda environment."
+        return 1 2>/dev/null || exit 1
+    fi
+    ENV_PREFIX=$CONDA_PREFIX
 fi
 
 # Backup system path
@@ -72,10 +83,10 @@ echo "CUDA_INSTALL_PATH: $CUDA_INSTALL_PATH"
 export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v "cuda" | tr '\n' ':')
 export PATH=$CUDA_INSTALL_PATH/bin:$PATH
 # Since ld is dumb as rocks and couldn't tell the difference between lib64 and lib
-ln -sfn $CONDA_PREFIX/lib $CONDA_PREFIX/lib64
+[ -e "$ENV_PREFIX/lib64" ] || ln -sfn $ENV_PREFIX/lib $ENV_PREFIX/lib64
 
 # Configure CUDNN installation if CUDA is installed at CONDA_PREFIX
-if [ "$CUDA_INSTALL_PATH" == "$CONDA_PREFIX" ]; then
+if [ -n "$CONDA_PREFIX" ] && [ "$CUDA_INSTALL_PATH" == "$CONDA_PREFIX" ]; then
     export CUDNN_PATH="$CONDA_PREFIX/lib/python$PYTHON_VERSION/site-packages/nvidia/cudnn"
     echo "CUDNN_PATH: $CUDNN_PATH"
     ln -sfn $CUDNN_PATH/lib $CUDNN_PATH/lib64
@@ -87,8 +98,8 @@ else
     export CUDNN_PATH="/usr/local/cuda"
     echo "CUDNN_PATH: $CUDNN_PATH"
     # Get rid of system CUDA load library path
-    export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$CONDA_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib:"
-    export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDA_INSTALL_PATH -L$CONDA_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
+    export LD_LIBRARY_PATH="$CUDA_INSTALL_PATH/lib64:$CUDA_INSTALL_PATH/lib:$ENV_PREFIX:/usr/lib/x86_64-linux-gnu:/usr/lib:"
+    export LDFLAGS="-L$CUDA_INSTALL_PATH/lib64 -L$CUDA_INSTALL_PATH/lib -L$CUDA_INSTALL_PATH -L$ENV_PREFIX -L/usr/lib/x86_64-linux-gnu -L/usr/lib"
 fi
 
 echo "LD_LIBRARY_PATH: $LD_LIBRARY_PATH"
