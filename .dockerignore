@@ -163,7 +163,7 @@ lib/pybind11/tests/main.cpp
 # nvbit_release specific ignores (prefixed)
 lib/nvbit_release/core/*.o
 lib/nvbit_release/core/*.d
-lib/nvbit_release/core/libnvbit.a # Built inside container
+lib/nvbit_release/core/libnvbit.a # Fetched inside container by fetch_nvbit_core.sh
 lib/nvbit_release/tools/*/*.o
 lib/nvbit_release/tools/*/*.d
 lib/nvbit_release/tools/*/*.so # Built inside container

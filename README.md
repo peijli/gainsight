@@ -3,7 +3,7 @@
 > [!warning]
 > **This repository is archived (December 2026) and is no longer maintained.**
 > The final release is `v1.0.0`. The code is kept read-only for reference and for reproducing the results in the [GainSight paper](https://arxiv.org/abs/2504.14866).
-> Prebuilt Docker images are no longer available, and the submodules listed in `.gitmodules` are being migrated to new hosting (see [Cloning the Repository](#cloning-the-repository)).
+> Prebuilt Docker images are no longer available. All submodules are now hosted on GitHub (see [Cloning the Repository](#cloning-the-repository)).
 
 <div align="center">
 <img src="logo.png" alt="GainSight Logo">
@@ -12,7 +12,7 @@
 This repository contains the source code for the Gainsight project, which aims to profile memory access patterns in machine learning workloads to align program behavior with the characteristics of gain cell memories and other forms of emerging on-chip memory.
 
 > [!important]
-> Please refer to the wiki <https://gainsight.stanford.edu> for more information about the project usage and artifacts.
+> Please refer to the [project wiki](https://github.com/peijli/gainsight/wiki) for more information about project usage. Artifacts and visualizations are hosted at <https://gainsight.stanford.edu>.
 
 <!-- Include logo.png for left 20% of page width and org.png for right 75% of page width -->
 <div align="center">
@@ -21,7 +21,7 @@ This repository contains the source code for the Gainsight project, which aims t
 
 ## Quick Start
 
-For more information about initializing and running the project, refer to the [installation guide](https://gainsight.stanford.edu/installation/).
+For more information about initializing and running the project, refer to the [installation guide](https://github.com/peijli/gainsight/wiki/Installation).
 
 ### Cloning the Repository
 
@@ -34,10 +34,25 @@ git clone --recursive https://github.com/peijli/gainsight.git
 git submodule update --init --recursive
 ```
 
-> [!note]
-> **Submodule migration under way.** The submodules `backend/accel-sim`, `backend/scalesim`, `lib/nvbit_release`, and `workloads/polybenchGpu` currently point to `code.stanford.edu` in `.gitmodules` and are being migrated to new hosting.
-> Until the migration finishes, those URLs may not resolve and `--recursive` clones may fail for them.
-> `lib/pybind11` already points to GitHub and is not affected.
+All submodules are public GitHub repositories, so no SSH key or account is needed:
+
+| Path | Repository |
+|---|---|
+| `backend/accel-sim` | [peijli/accel-sim-framework](https://github.com/peijli/accel-sim-framework) (`dev`), with nested submodule `gpu-simulator/gpgpu-sim` → [peijli/gpgpu-sim](https://github.com/peijli/gpgpu-sim) (`dev`) |
+| `backend/scalesim` | [peijli/gainsight-scalesim](https://github.com/peijli/gainsight-scalesim) |
+| `lib/nvbit_release` | [peijli/NVBit](https://github.com/peijli/NVBit) (`gainsight`) |
+| `lib/pybind11` | [pybind/pybind11](https://github.com/pybind/pybind11) |
+| `workloads/polybenchGpu` | [peijli/polybenchGpu](https://github.com/peijli/polybenchGpu) |
+
+> [!important]
+> **Fetch the NVBit core before building from source.** NVIDIA's NVBit core (`libnvbit.a` and its headers) is proprietary, so the `lib/nvbit_release` submodule does not include it.
+> Download it from NVIDIA's official NVBit 1.7.4 release (the script checks the archive's SHA-256; running it means you accept the NVIDIA EULA in `lib/nvbit_release/EULA.txt`):
+>
+> ```bash
+> bash lib/nvbit_release/fetch_nvbit_core.sh
+> ```
+>
+> The Docker build and `backend/accel-sim/util/tracer_nvbit/install_nvbit.sh` run this step automatically, so you only need it for manual builds.
 
 ### Running with Docker
 
@@ -60,7 +75,7 @@ bash scripts/pipe_cleaner.sh
 ```
 
 After the script finishes, you can view the output in the `logs/render` directory.
-You can refer to [the data format wiki page](https://gainsight.stanford.edu/data-formats/) for more information about what each of the output files means.
+You can refer to [the data format wiki page](https://github.com/peijli/gainsight/wiki/Data-Formats) for more information about what each of the output files means.
 
 #### Arbitrary Workloads
 
@@ -99,13 +114,13 @@ The root directory contains the following files:
 ### Simulation or Execution-based Backend
 
 The `backend` directory contains the source code for various supported backends.
-Currently supported backends include the following two submodules (their `code.stanford.edu` links below may break while the [submodule migration](#cloning-the-repository) is under way):
+Currently supported backends include the following two submodules:
 
-- [`accel-sim`](https://code.stanford.edu/tambe-lab/accel-sim): A modified fork of the [Accel-Sim framework](https://accel-sim.github.io) to simulate SASS traces from disassembled CUDA kernels to acquire fine-grained memory access information for the most precise profiling results.
-- [`scale-sim`](https://code.stanford.edu/tambe-lab/gainsight-scalesim): A modified fork of the [SCALE-Sim-v2 framework](https://scalesim-project.github.io) to simulate systolic array accelerators for matrix algebra and machine learning workloads.
+- [`accel-sim`](https://github.com/peijli/accel-sim-framework): A modified fork of the [Accel-Sim framework](https://accel-sim.github.io) to simulate SASS traces from disassembled CUDA kernels to acquire fine-grained memory access information for the most precise profiling results.
+- [`scale-sim`](https://github.com/peijli/gainsight-scalesim): A modified fork of the [SCALE-Sim-v2 framework](https://scalesim-project.github.io) to simulate systolic array accelerators for matrix algebra and machine learning workloads.
 
 In addition, the `backend/python-scripts` directory contains Python scripts that can be used to run either backend and process the output data.
-Refer to the [backend documentation](https://gainsight.stanford.edu/backend/) for more information.
+Refer to the [backend documentation](https://github.com/peijli/gainsight/wiki/Backend) for more information.
 
 For further automation, the `scripts` directory contains shell scripts that can be used to run the backends and the frontend in a single command.
 

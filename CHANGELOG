@@ -1,5 +1,11 @@
 # Change Log for GainSight Tools
 
+## Post-release archive maintenance, December 8, 2026
+
+- **Submodule migration complete.** Every submodule in `.gitmodules` now points to a public GitHub repository: `backend/accel-sim` → `peijli/accel-sim-framework` (its `gpu-simulator/gpgpu-sim` submodule → `peijli/gpgpu-sim`), `backend/scalesim` → `peijli/gainsight-scalesim`, `lib/nvbit_release` → `peijli/NVBit` (branch `gainsight`), and `workloads/polybenchGpu` → `peijli/polybenchGpu`. This resolves the 1.0.0 known issue about unreachable submodule URLs.
+- **NVBit core is no longer vendored.** The NVBit fork no longer stores NVIDIA's proprietary `libnvbit.a` and core headers. Run `bash lib/nvbit_release/fetch_nvbit_core.sh` to download them from the official NVBit 1.7.4 release; the `Dockerfile` and `install_nvbit.sh` do this automatically.
+- Replaced `code.stanford.edu` links and retired `gainsight.stanford.edu` documentation links with GitHub and GitHub wiki links across the repository and its submodules.
+
 ## [Version 1.0.0](https://github.com/peijli/gainsight/releases/tag/v1.0.0), December 8, 2026 (final release, archived)
 
 This is the final release. The repository is archived and no longer maintained.
@@ -17,14 +23,14 @@ This is the final release. The repository is archived and no longer maintained.
 - **Submodule migration under way.** The submodules in `.gitmodules` that are hosted on `code.stanford.edu` (`backend/accel-sim`, `backend/scalesim`, `lib/nvbit_release`, `workloads/polybenchGpu`) are being migrated to new hosting. Until the migration finishes, their URLs may not resolve.
 - The GitLab CI/CD pipeline (`.gitlab-ci.yml`) is inactive.
 
-## [Version 1.0.0-rc.2](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-rc.2), May 13, 2025
+## [Version 1.0.0-rc.2](https://github.com/peijli/gainsight/releases/tag/v1.0.0-rc.2), May 13, 2025
 
 - Deprecated access tokens in the Hugging Face workloads, users now have to use their own tokens as environment variable `HUGGINGFACE_TOKEN`.
 - Fixed issues in `accel_sim.py` when it mistakenly determines that trace files are present when they are not.
 - Bumped the version of the NVBit submodule to 1.7.4 -- the previous version 1.7 caused issues with folder permissions in Docker containers.
 - Updating documentation and setup scripts to reflect the above changes.
 
-## [Version 1.0.0-rc.1](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-rc.1), May 3, 2025
+## [Version 1.0.0-rc.1](https://github.com/peijli/gainsight/releases/tag/v1.0.0-rc.1), May 3, 2025
 
 - Updated Python docstrings to be published to the GainSite documentation site.
 - Setup Sphinx build for the GainSite documentation site.
@@ -35,11 +41,11 @@ This is the final release. The repository is archived and no longer maintained.
 - The issues regarding project file organization and repository structure mentioned in the previous release are still present.
 - The Stanford Container Registry might be deprecated soon and suffers from the critical issue of not being able to delete existing images. We might have to migrate the Docker images to a different registry in the future, but figuring out how to migrate the CI/CD pipeline is non-trivial.
 
-## [Version 1.0.0-beta](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-beta), May 2, 2025
+## [Version 1.0.0-beta](https://github.com/peijli/gainsight/releases/tag/v1.0.0-beta), May 2, 2025
 
 - Fixed repository permissions issues for all submodules.
 - Cleaned up the repository structure and removed unnecessary files.
-- Migrated documentation from `docs` to new repository at <https://code.stanford.edu/tambe-lab/gainsite.git>, and hosted on <https://gainsight.stanford.edu>. This new Gainsite repository also hosts other artifacts related to the project.
+- Migrated documentation from `docs` to new repository at `code.stanford.edu/tambe-lab/gainsite` (no longer publicly accessible), and hosted on <https://gainsight.stanford.edu>. This new Gainsite repository also hosts other artifacts related to the project.
 - Updated Python scripts and documentation in the SCALE-Sim submodule.
 
 ### Known Issues
@@ -48,14 +54,14 @@ This is the final release. The repository is archived and no longer maintained.
 - The frontend processing scripts for the two backends are still separate even though they are functionallyn identical. The frontend processing scripts for the Accel-Sim backend is `frontend/gain_cell_frontend.py` and for the SCALE-Sim backend is `frontend/scale_sim_frontend.py`.
 - The log file storage locations for the two backends are still separate. We will centralize the log file storage locations to `/logs` in a future release.
 
-## [Version 1.0.0-alpha](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-alpha), April 24, 2025
+## [Version 1.0.0-alpha](https://github.com/peijli/gainsight/releases/tag/v1.0.0-alpha), April 24, 2025
 
 - Initial release of GainSight tools.
 - Publicly available source code for the root project and the following submodules:
   - `backend/accel-sim`
   - `backend/accel-sim/gpu-simulator/gpgpu-sim`
   - `docs`
-- Publicly available Docker image for the complete source code at [Container Registry](https://code.stanford.edu/tambe-lab/gainsight/container_registry/481).
+- Publicly available Docker image for the complete source code on the Stanford Container Registry (since retired).
 
 ### Known Issues
 

@@ -14,7 +14,7 @@
 ########################################################################
 # The preferred way to run GainSight is to use the docker image,
 # where this script is not needed.
-# Refer to https://gainsight.stanford.edu/installation/ for more details.
+# Refer to https://github.com/peijli/gainsight/wiki/Installation for more details.
 #
 # For development purposes, this script is used to set up the environment
 # for GainSight every time there is a new shell session.

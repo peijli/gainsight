@@ -38,7 +38,7 @@ RUN apt-get clean && apt-get update
 RUN apt-get -y install git openssh-client wget build-essential g++ vim \
     cmake xutils-dev bison zlib1g-dev flex libglu1-mesa-dev libssl-dev \
     libxml2-dev libboost-all-dev libxml2-dev freeglut3-dev libxmu-dev \
-    libxi-dev fish nsight-compute-${NCU_VERSION}
+    libxi-dev fish bzip2 nsight-compute-${NCU_VERSION}
 RUN apt remove --purge -y nsight-compute-2022.3.0
 RUN apt-get -y autoremove && apt-get -y autoclean
 
@@ -94,6 +94,10 @@ WORKDIR ${PROJECT_ROOT}
 # Copy accel-sim and lib directories
 COPY backend/accel-sim ./backend/accel-sim
 COPY lib ./lib
+
+# Download NVIDIA's proprietary NVBit core, which is not stored in git
+# (skipped if lib/nvbit_release/core/libnvbit.a is already present)
+RUN bash ${PROJECT_ROOT}/lib/nvbit_release/fetch_nvbit_core.sh
 
 # Set symbolic links (dependent on the full code being present)
 RUN rm -rf ${PROJECT_ROOT}/backend/accel-sim/util/tracer_nvbit/nvbit_release

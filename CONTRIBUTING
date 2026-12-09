@@ -9,6 +9,6 @@ If you build on this work, please cite it using the metadata in [`CITATION.cff`]
 ## Notes for forks
 
 - Prebuilt Docker images are no longer available. Build the image locally from the `Dockerfile` as described in the [README](README.md#running-with-docker).
-- The submodules listed in `.gitmodules` are being migrated away from `code.stanford.edu`. Until the migration finishes, some submodule URLs may not resolve.
+- All submodules listed in `.gitmodules` are hosted on GitHub. Before building from source, run `bash lib/nvbit_release/fetch_nvbit_core.sh` to download NVIDIA's NVBit core, which is not stored in git.
 - After cloning, test your setup with `bash scripts/pipe_cleaner.sh`, which runs a small CUDA workload through the Accel-Sim backend.
-- Usage documentation is on the project wiki: <https://gainsight.stanford.edu>.
+- Usage documentation is on the project wiki: <https://github.com/peijli/gainsight/wiki>.

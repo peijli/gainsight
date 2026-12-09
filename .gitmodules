@@ -1,16 +1,18 @@
 [submodule "backend/accel-sim"]
 	path = backend/accel-sim
-	url = git@code.stanford.edu:tambe-lab/accel-sim.git
+	url = https://github.com/peijli/accel-sim-framework.git
 	branch = dev
 [submodule "lib/nvbit_release"]
 	path = lib/nvbit_release
-	url = git@code.stanford.edu:tambe-lab/nvbit-1.7.git
+	url = https://github.com/peijli/NVBit.git
+	branch = gainsight
 [submodule "lib/pybind11"]
 	path = lib/pybind11
 	url = https://github.com/pybind/pybind11.git
 [submodule "backend/scalesim"]
 	path = backend/scalesim
-	url = git@code.stanford.edu:tambe-lab/gainsight-scalesim.git
+	url = https://github.com/peijli/gainsight-scalesim.git
+	branch = main
 [submodule "workloads/polybenchGpu"]
 	path = workloads/polybenchGpu
-	url = git@code.stanford.edu:tambe-lab/polybench-gpu.git
+	url = https://github.com/peijli/polybenchGpu.git
