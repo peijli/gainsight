@@ -1,3 +1,7 @@
+# INACTIVE: this pipeline published Docker images to the Stanford Container
+# Registry. It has not run since the repository was archived (December 2026)
+# and is kept for reference only.
+
 # Add global variables for Git checkout behavior
 variables:
   GIT_SUBMODULE_STRATEGY: recursive

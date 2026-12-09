@@ -11,10 +11,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Prebuilt images are no longer published (the Stanford Container Registry
+# images were retired when the repository was archived). Build locally instead.
 # Build using the following command:
-# DOCKER_BUILDKIT=1 docker build --target final -t scr.svc.stanford.edu/tambe-lab/gainsight:latest .
+# DOCKER_BUILDKIT=1 docker build --target final -t gainsight:latest .
 # Run using the following command:
-# docker run --gpus all -it --rm scr.svc.stanford.edu/tambe-lab/gainsight:latest
+# docker run --gpus all -it --rm --cap-add=SYS_ADMIN gainsight:latest
 
 # Pull base image and set shell
 FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04 AS base

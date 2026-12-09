@@ -1,5 +1,22 @@
 # Change Log for GainSight Tools
 
+## [Version 1.0.0](https://github.com/peijli/gainsight/releases/tag/v1.0.0), December 8, 2026 (final release, archived)
+
+This is the final release. The repository is archived and no longer maintained.
+
+- Added the HPCA post-processing pipeline: `frontend/postprocess.py`, plus the `notebook/hpca_processing.ipynb` and `notebook/postprocess.ipynb` notebooks.
+- Updated the eDRAM device model and gain cell parameters in `frontend/area_power.json` and `frontend/simple_gc_list.json`, along with the matching changes in `frontend/gain_cell_frontend.py`.
+- Documented the heterogeneous memory ratio calculation (unreleased work in progress) in `Updates.md`.
+- Bumped Nsight Compute to 2024.3.2 in the `Dockerfile`, and fixed tracer, path, and `accel_sim_parser.py` bugs.
+- Reformatted `frontend/scale_sim_frontend.py`.
+- Archive housekeeping: removed stale notebook checkpoints and dead references to the removed `backend/ncu-nvbit` tool, added missing Apache 2.0 license headers, and added `CITATION.cff`.
+
+### Known Issues
+
+- **Prebuilt Docker images are no longer available.** The images on the Stanford Container Registry (`scr.svc.stanford.edu/tambe-lab/gainsight`) have been retired. Build locally from the `Dockerfile` instead, as described in the README.
+- **Submodule migration under way.** The submodules in `.gitmodules` that are hosted on `code.stanford.edu` (`backend/accel-sim`, `backend/scalesim`, `lib/nvbit_release`, `workloads/polybenchGpu`) are being migrated to new hosting. Until the migration finishes, their URLs may not resolve.
+- The GitLab CI/CD pipeline (`.gitlab-ci.yml`) is inactive.
+
 ## [Version 1.0.0-rc.2](https://code.stanford.edu/tambe-lab/gainsight/-/releases/v1.0.0-rc.2), May 13, 2025
 
 - Deprecated access tokens in the Hugging Face workloads, users now have to use their own tokens as environment variable `HUGGINGFACE_TOKEN`.

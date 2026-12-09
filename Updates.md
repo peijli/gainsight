@@ -1,5 +1,8 @@
 # GainSight WiP Feature Documentation
 
+> [!note]
+> This describes work that was still in progress when the repository was archived (December 2026). It was never documented on the wiki or shipped in a released Docker image.
+
 The following documentation explains the process of calculating memory device ratios for heterogeneous memory systems, determinig the Pareto-optimal memory composition based on data retention characteristics measured from backend profiling data.
 
 ## Memory Device Ratio Calculation Process

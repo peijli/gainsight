@@ -1,0 +1,64 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the GainSight paper below."
+title: "GainSight"
+abstract: >-
+  Profiling framework for memory access patterns in machine learning workloads,
+  used to compose heterogeneous on-chip memories (gain cell memories and other
+  emerging memories) in AI hardware accelerators.
+type: software
+version: 1.0.0
+date-released: 2026-12-08
+license: Apache-2.0
+repository-code: "https://github.com/peijli/gainsight"
+url: "https://gainsight.stanford.edu"
+authors:
+  - given-names: Peijing
+    family-names: Li
+  - given-names: Matthew
+    family-names: Hung
+  - given-names: Yiming
+    family-names: Tan
+  - given-names: Konstantin
+    family-names: Hoßfeld
+  - given-names: Jake Cheng
+    family-names: Jiajun
+  - given-names: Shuhan
+    family-names: Liu
+  - given-names: Lixian
+    family-names: Yan
+  - given-names: Xinxin
+    family-names: Wang
+  - given-names: H.-S. Philip
+    family-names: Wong
+  - given-names: Thierry
+    family-names: Tambe
+preferred-citation:
+  type: article
+  title: "GainSight: Application-Guided Profiling for Composing Heterogeneous On-Chip Memories in AI Hardware Accelerators"
+  authors:
+    - given-names: Peijing
+      family-names: Li
+    - given-names: Matthew
+      family-names: Hung
+    - given-names: Yiming
+      family-names: Tan
+    - given-names: Konstantin
+      family-names: Hoßfeld
+    - given-names: Jake Cheng
+      family-names: Jiajun
+    - given-names: Shuhan
+      family-names: Liu
+    - given-names: Lixian
+      family-names: Yan
+    - given-names: Xinxin
+      family-names: Wang
+    - given-names: H.-S. Philip
+      family-names: Wong
+    - given-names: Thierry
+      family-names: Tambe
+  year: 2025
+  journal: "arXiv preprint"
+  identifiers:
+    - type: doi
+      value: 10.48550/arXiv.2504.14866
+  url: "https://arxiv.org/abs/2504.14866"
