@@ -389,7 +389,6 @@ def process_workload(full_path: str) -> dict:
     return result
 
 if __name__ == "__main__":
-    # process_workload("/home/peli/mem_profiler/logs/scale-sim-0/llama3-small_32x32_is")
     # Read the only command line argument for the parent directory
     import sys
     assert len(sys.argv) == 2, "Please provide the parent directory as an argument."

@@ -100,7 +100,6 @@ RUN rm -rf ${PROJECT_ROOT}/backend/accel-sim/gpu-simulator/extern/pybind11
 RUN mkdir -p ${PROJECT_ROOT}/backend/accel-sim/gpu-simulator/extern
 RUN ln -sfn ${PROJECT_ROOT}/lib/pybind11 ${PROJECT_ROOT}/backend/accel-sim/gpu-simulator/extern/pybind11
 RUN mkdir -p ${PROJECT_ROOT}/logs
-# RUN ln -sfn ${PROJECT_ROOT}/lib/nvbit_release/core/libnvbit.a ${PROJECT_ROOT}/backend/ncu-nvbit/libnvbit.a
 
 # Set environment variables dependent on code structure
 ENV ACCELSIM_ROOT=${PROJECT_ROOT}/backend/accel-sim/gpu-simulator
@@ -119,10 +118,6 @@ RUN make -j$(nproc)
 # Build Accel-Sim
 WORKDIR ${ACCELSIM_ROOT}
 RUN source setup_environment.sh && make -j$(nproc)
-
-# Build NVBit Runtime
-# WORKDIR ${PROJECT_ROOT}/backend/ncu-nvbit
-# RUN make -j$(nproc)
 
 FROM accel_sim as polybench
 

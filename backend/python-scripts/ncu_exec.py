@@ -14,6 +14,11 @@
 
 """Execution-based, kernel-level, runtime cache analysis using Nsight Compute and NVBit.
 
+Note (archived):
+    The `backend/ncu-nvbit` NVBit tool this script depends on was removed from the
+    repository before it was archived, so this script is kept for reference only
+    and will not run as-is.
+
 This script profiles a specified program using NVIDIA Nsight Compute CLI and a custom NVBit tool.
 It runs both tools on the target program, parses their outputs, computes derived cache metrics
 (like lifetime, frequency, utilization), and generates CSV reports and optional plots.
@@ -47,7 +52,7 @@ Output:
 """
 
 # Import necessary libraries
-import os, sys
+import os
 import copy
 import pandas as pd
 import matplotlib.pyplot as plt

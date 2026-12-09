@@ -21,6 +21,11 @@ and log file management.
 
 The ability to run this script as a standalone program is deprecated.
 Please use ncu_exec.py instead.
+
+Note (archived):
+    The `backend/ncu-nvbit` NVBit tool this script depends on was removed from the
+    repository before it was archived, so this script is kept for reference only
+    and will not run as-is.
 """
 
 import json

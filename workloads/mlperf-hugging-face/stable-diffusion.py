@@ -1,6 +1,6 @@
 from diffusers import DiffusionPipeline
 from huggingface_hub import login
-import torch, os
+import os
 
 login(token=os.getenv('HUGGINGFACE_TOKEN', ''))
 pipe = DiffusionPipeline.from_pretrained(

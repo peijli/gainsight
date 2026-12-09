@@ -22,8 +22,6 @@ Provides the `reformat_data` function to convert nested JSON objects into a flat
 """
 
 import os
-import sys
-import numpy as np
 import pandas as pd
 import json
 

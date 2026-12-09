@@ -94,7 +94,6 @@ fi
 echo "LD_LIBRARY_PATH: $LD_LIBRARY_PATH"
 echo "LDFLAGS: $LDFLAGS"
 
-ln -sfn $PROJECT_ROOT/lib/nvbit_release/core/libnvbit.a $PROJECT_ROOT/backend/ncu-nvbit/libnvbit.a
 echo "PATH: $PATH"
 echo "Environment setup complete"
 echo ""

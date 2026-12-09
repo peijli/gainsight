@@ -40,14 +40,13 @@ Typical usage:
 # Standard library imports
 import os
 import json
-from typing import List, Tuple, Optional
+from typing import Tuple
 
 # Third-party imports
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
-from sklearn.metrics import davies_bouldin_score
 from sklearn.cluster import KMeans
 
 # Local imports
