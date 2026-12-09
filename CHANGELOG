@@ -4,6 +4,8 @@
 
 - **Submodule migration complete.** Every submodule in `.gitmodules` now points to a public GitHub repository: `backend/accel-sim` → `peijli/accel-sim-framework` (its `gpu-simulator/gpgpu-sim` submodule → `peijli/gpgpu-sim`), `backend/scalesim` → `peijli/gainsight-scalesim`, `lib/nvbit_release` → `peijli/NVBit` (branch `gainsight`), and `workloads/polybenchGpu` → `peijli/polybenchGpu`. This resolves the 1.0.0 known issue about unreachable submodule URLs.
 - **NVBit core is no longer vendored.** The NVBit fork no longer stores NVIDIA's proprietary `libnvbit.a` and core headers. Run `bash lib/nvbit_release/fetch_nvbit_core.sh` to download them from the official NVBit 1.7.4 release; the `Dockerfile` and `install_nvbit.sh` do this automatically.
+- **uv environment.** Added `pyproject.toml`, `uv.lock` and `.python-version` so `uv sync` creates one Python 3.12 environment for GainSight and every Python-using submodule (Accel-Sim's `util/` scripts, GPGPU-Sim's AerialVision, and the SCALE-Sim v2 fork, installed in editable mode). PyTorch comes from the CUDA 11.8 wheel index. `setup_template.sh`, `scripts/gpu_trace.sh` and `scripts/gpu_replay.sh` now use `.venv` when it exists and fall back to conda otherwise. The Docker image still uses conda and `requirements.txt`.
+- `backend/python-scripts/ncu_import.py` now imports `ncu_report` from `PYTHONPATH` first and no longer crashes when `CONDA_PREFIX` is unset.
 - Replaced `code.stanford.edu` links and retired `gainsight.stanford.edu` documentation links with GitHub and GitHub wiki links across the repository and its submodules.
 
 ## [Version 1.0.0](https://github.com/peijli/gainsight/releases/tag/v1.0.0), December 8, 2026 (final release, archived)

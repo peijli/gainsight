@@ -54,6 +54,22 @@ All submodules are public GitHub repositories, so no SSH key or account is neede
 >
 > The Docker build and `backend/accel-sim/util/tracer_nvbit/install_nvbit.sh` run this step automatically, so you only need it for manual builds.
 
+### Python Environment with uv
+
+Skip this step if you use Docker, which builds its own conda environment.
+For manual builds, the Python environment for GainSight and all of its Python-using submodules (Accel-Sim's utility scripts, GPGPU-Sim's AerialVision, and the GainSight fork of SCALE-Sim v2) is defined in `pyproject.toml` and locked in `uv.lock`.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run the following from the repository root after checking out the submodules:
+
+```bash
+uv sync                      # Python 3.12 and every dependency group, including PyTorch for CUDA 11.8
+source .venv/bin/activate    # or prefix commands with `uv run`
+```
+
+`uv sync` installs the default dependency groups, which together match the Docker image.
+To skip PyTorch and the other workload, notebook and `pytorch/examples` packages, run `uv sync --no-default-groups` instead.
+`setup.sh` (copied from `setup_template.sh`) and the scripts under `scripts/` activate `.venv` automatically when it exists and fall back to conda otherwise.
+The CUDA toolkit and the Nsight Compute Python API (`ncu_report`) are not Python packages and still have to be installed separately; see the [installation guide](https://github.com/peijli/gainsight/wiki/Installation).
+
 ### Running with Docker
 
 Docker is the preferred method of running this project.
@@ -103,7 +119,8 @@ The root directory contains the following files:
     - `CONTRIBUTING`: Contribution status (the project is archived and no longer accepts contributions).
     - `CITATION.cff`: Citation metadata; GitHub uses it for the "Cite this repository" button.
 - `setup_template.sh`: A template script used to set up the project environment. Duplicate this file to `setup.sh` and modify it to set up your environment.
-- `requirements.txt`: The Python package requirements for the project.
+- `pyproject.toml`: The Python environment for the project and its submodules, for use with [uv](https://docs.astral.sh/uv/). `uv.lock` pins every package version, and `.python-version` selects Python 3.12.
+- `requirements.txt`: The Python package requirements used by the `Dockerfile`'s conda environment.
 - `Dockerfile`: The Dockerfile used to build the Docker image for the project.
     - The file `.dockerignore` is used to exclude files from the Docker image.
     - The file `.gitlab-ci.yml` was used for GitLab CI/CD to publish the Docker image. It is inactive since the repository was archived and is kept for reference.
